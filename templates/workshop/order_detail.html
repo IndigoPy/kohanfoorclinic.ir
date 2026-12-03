@@ -1592,32 +1592,7 @@
                             {% endif %}
 
 
-                            <div class="row g-3">
-
-                                <!-- Measurements -->
-                                {% if item.measurements %}
-                                    <div class="col-xl-6">
-                                        <div class="detail-block h-100">
-                                            <div class="detail-block-title">
-                                                <i class="fas fa-ruler"></i>
-                                                اندازه‌گیری‌ها
-                                            </div>
-
-                                            <div class="table-responsive details-table-wrapper">
-                                                <table class="table table-sm details-table">
-                                                    <tbody>
-                                                        {% for key, value in item.measurements.items %}
-                                                            <tr>
-                                                                <th>{{ key }}</th>
-                                                                <td>{{ value|default:"-" }}</td>
-                                                            </tr>
-                                                        {% endfor %}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endif %}
+                            
 
 
                                 <!-- Dynamic fields -->
@@ -1698,8 +1673,8 @@
                                                     name="description"
                                                     value="{{ action.label }}">
 
-                                                <button type="submit"
-                                                        class="btn {{ action.class }} item-action-btn">
+                                                <button type="submit" class="btn {{ action.class }} item-action-btn"
+                                                    {% if action.disabled_reason %}disabled title="{{ action.disabled_reason }}"{% endif %}>
                                                     <i class="{{ action.icon }} me-1"></i>
                                                     {{ action.label }}
                                                 </button>
@@ -1812,51 +1787,12 @@
                             </div>
                         </div>
 
-                        <form method="post"
-                              action=" url 'workshop:update-all-items-status' order.id "
-                              onsubmit="return confirm('آیا از تغییر وضعیت تمام محصولات این سفارش اطمینان دارید؟');">
-
-                            {% csrf_token %}
-
-                            <div class="mb-3">
-                                <label class="form-label" for="all-items-status">
-                                    وضعیت جدید تمام محصولات
-                                </label>
-
-                                <div class="bulk-warning">
-                                    <i class="fas fa-exclamation-triangle mt-1"></i>
-
-                                    <div>
-                                        عملیات گروهی فقط برای اکشن‌های مشخص و کنترل‌شده مجاز است.
-                                        تغییر مستقیم وضعیت همه محصولات از این بخش حذف شده است.
-                                    </div>
-                                </div>
-
-                                <form method="post"
-                                    action=" url 'workshop:bulk_send_to_qc' order.id"
-                                    onsubmit="return confirm('آیا از ارسال همه محصولات قابل انجام به کنترل کیفیت اطمینان دارید؟');">
-
-                                    {% csrf_token %}
-
-                                    <input type="hidden"
-                                        name="next"
-                                        value="{{ request.get_full_path }}">
-
-                                    <button type="submit"
-                                            class="btn btn-warning bulk-update-btn w-100 py-2">
-                                        <i class="fas fa-clipboard-check me-1"></i>
-                                        ارسال گروهی آیتم‌های مجاز به کنترل کیفیت
-                                    </button>
-                                </form>
-
-                            </div>
-
-                            <button type="submit"
-                                    class="btn btn-warning bulk-update-btn w-100 py-2">
-                                <i class="fas fa-sync-alt me-1"></i>
-                                اعمال وضعیت روی همه محصولات
-                            </button>
-
+                        <form method="post" action="{% url 'workshop:bulk_send_to_qc' order.id %}"
+                            onsubmit="return confirm('همه‌ی اقلام مجاز به کنترل کیفیت ارسال شوند؟');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-warning bulk-update-btn w-100 py-2">
+                            <i class="fas fa-clipboard-check me-1"></i> ارسال گروهی اقلام مجاز به کنترل کیفیت
+                        </button>
                         </form>
                     </div>
                 </div>
@@ -1986,7 +1922,7 @@
                                         <div class="status-change-row">
                                             <span class="history-badge">
                                                 وضعیت قبلی:
-                                                {{ log.old_status|default:"-" }}
+                                                {{ log.old_status_label|default:"-" }}
                                             </span>
 
                                             <i class="fas fa-arrow-left status-arrow"></i>

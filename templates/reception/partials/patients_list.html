@@ -11,7 +11,7 @@
         <div class="row g-4">
             {% for patient in patients %}
             <div class="col-lg-6 col-xl-4">
-                <div class="card h-100 shadow-sm {% if patient.patient_type == 'good' %}status-indicator-green{% elif patient.patient_type == 'medium' %}status-indicator-yellow{% elif patient.patient_type == 'bad' %}status-indicator-red{% endif %}">
+                <div class="card h-100 shadow-sm {% if patient_class == 'good' %}status-indicator-green{% elif patient_class == 'medium' %}status-indicator-yellow{% elif patient_class == 'bad' %}status-indicator-red{% endif %}">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start mb-3">
                             <div>
@@ -27,7 +27,7 @@
                         
                         <div class="patient-info text-muted small mb-4">
                             <div class="mb-2"><i class="fas fa-phone me-2 text-primary"></i> {{ patient.phone|default:"نامشخص" }}</div>
-                            <div class="mb-2"><i class="fas fa-venus-mars me-2 text-primary"></i> {{ patient.age|default:"—" }} سال / {{ patient.get_gender_display|default:"—" }}</div>
+                            <div class="mb-2"><i class="fas fa-venus-mars me-2 text-primary"></i> {{ get_age|default:"—" }} سال / {{ patient.get_gender_display|default:"—" }}</div>
                             <div class="mb-2"><i class="fas fa-calendar-alt me-2 text-primary"></i> پذیرش: {{ patient.created_at|jformat:"%Y/%m/%d" }}</div>
                             {% if patient.last_order_date %}
                             <div><i class="fas fa-clipboard-check me-2 text-primary"></i> آخرین سفارش: {{ patient.last_order_date|jformat:"%Y/%m/%d" }}</div>
@@ -74,7 +74,7 @@
                 <tbody>
                     {% for patient in patients %}
                     <tr onclick="window.location='{% url 'reception:patient-detail' patient.id %}'"
-                        class="{% if patient.patient_type == 'good' %}status-indicator-green{% elif patient.patient_type == 'medium' %}status-indicator-yellow{% elif patient.patient_type == 'bad' %}status-indicator-red{% endif %}"
+                        class="{% if patient_class == 'good' %}status-indicator-green{% elif patient_class == 'medium' %}status-indicator-yellow{% elif patient_class == 'bad' %}status-indicator-red{% endif %}"
                         style="cursor: pointer;">
 
                         <td class="fw-bold align-middle">

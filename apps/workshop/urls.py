@@ -111,4 +111,7 @@ urlpatterns = [
     path('measurements/', measurements.measurement_list, name='measurement-list'),
     path('measurements/<int:order_id>/', measurements.measurement_detail, name='measurement-detail'),
     path('measurements/<int:order_id>/return/', measurements.return_measurement_view, name='measurement-return'),
+    path("orders/<int:order_id>/bulk-send-to-qc/", actions.bulk_send_to_qc, name="bulk_send_to_qc"),
+    path("items/<int:item_id>/fitting-completed/", actions.mark_fitting_completed, name="mark_fitting_completed"),
+    path("items/<int:item_id>/request-revision/", actions.request_revision, name="request_revision"),
 ]

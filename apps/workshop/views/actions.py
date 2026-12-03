@@ -64,6 +64,7 @@ def send_to_workshop_queue(request, item_id, allowed_groups=RECEPTION_AND_WORKSH
         service_method_name="send_to_workshop_queue",
         success_message="آیتم به صف کارگاه منتقل شد.",
         default_description="انتقال آیتم به صف کارگاه",
+        allowed_groups=RECEPTION_AND_WORKSHOP
     )
 
 @login_required
@@ -154,6 +155,7 @@ def register_supplier_order(request, item_id,allowed_groups=RECEPTION_AND_WORKSH
         service_method_name="register_supplier_order",
         success_message="آیتم برای ثبت سفارش تولیدکننده علامت‌گذاری شد.",
         default_description="ثبت اولیه سفارش تولیدکننده",
+        allowed_groups=RECEPTION_AND_WORKSHOP
     )
 
 
@@ -233,15 +235,23 @@ def mark_ready(request, item_id):
         default_description="آماده تحویل شدن آیتم",
     )
 
+@login_required
+def mark_fitting_completed(request, item_id):
+    return _handle_workflow_action(request, item_id, "mark_fitting_completed",
+                                   "پرو انجام شد.", "ثبت انجام پرو")
 
 @login_required
+def request_revision(request, item_id):
+    return _handle_workflow_action(request, item_id, "request_revision",
+                                   "قلم برای اصلاح برگشت داده شد.", "نیاز به اصلاح")
+    
+@login_required
 def deliver_item(request, item_id):
+    if not user_in_groups(request.user, *RECEPTION_AND_WORKSHOP):
+        return HttpResponseForbidden('Permission denied')
     if request.method != "POST":
-        if not user_in_groups(request.user, *RECEPTION_AND_WORKSHOP):
-            return HttpResponseForbidden('Permission denied')
-        
         return HttpResponseNotAllowed(["POST"])
-
+    
     item = get_object_or_404(
         OrderItem.objects.select_related("order"),
         pk=item_id,
@@ -297,3 +307,24 @@ def _get_next_url(request, item):
     if item.order.status == 'draft':
         return resolve_url("workshop:measurement-detail", order_id=item.order_id)
     return resolve_url("workshop:order-detail", order_id=item.order_id)
+
+@login_required
+@group_required('Workshop')
+@require_POST
+def bulk_send_to_qc(request, order_id):
+    order = get_object_or_404(Order, pk=order_id)
+    service = WorkshopWorkflowService(user=request.user)
+    sent = skipped = 0
+    eligible = order.items.filter(status__in=[
+        'manufacturing', 'received_from_supplier', 'ready_for_fitting'])
+    for item in eligible:
+        try:
+            service.send_to_qc(item=item, description='ارسال گروهی به کنترل کیفیت')
+            sent += 1
+        except WorkshopWorkflowError:
+            skipped += 1
+    if sent:
+        messages.success(request, f'{sent} قلم به کنترل کیفیت ارسال شد.')
+    if skipped or not sent:
+        messages.warning(request, f'{skipped} قلم قابل ارسال نبود.' if sent else 'قلم قابل ارسالی یافت نشد.')
+    return redirect('workshop:order-detail', order_id=order.id)

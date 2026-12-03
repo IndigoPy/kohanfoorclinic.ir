@@ -15,6 +15,8 @@ from apps.workshop.constants import (
     ITEM_STATUS_WORKSHOP_QUEUE,
     SEND_TO_MANUFACTURER,
     SEND_TO_WORKSHOP,
+    ITEM_STATUS_FITTING_COMPLETED,
+    ITEM_STATUS_NEEDS_REVISION
 )
 
 
@@ -50,21 +52,21 @@ WORKSHOP_ITEM_ACTIONS = {
             "label": "آماده پرو",
             "icon": "fas fa-shoe-prints",
             "class": "btn-outline-info",
-            "route": SEND_TO_WORKSHOP,
+            "route": None,
         },
         {
             "name": "send_to_qc",
             "label": "ارسال به کنترل کیفیت",
             "icon": "fas fa-clipboard-check",
             "class": "btn-warning",
-            "route": SEND_TO_WORKSHOP,
+            "route": None,
         },
         {
             "name": "mark_ready",
             "label": "آماده تحویل",
             "icon": "fas fa-check-circle",
             "class": "btn-success",
-            "route": SEND_TO_WORKSHOP,
+            "route": None,
         },
     ],
     ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION: [
@@ -116,13 +118,12 @@ WORKSHOP_ITEM_ACTIONS = {
         },
     ],
     ITEM_STATUS_READY_FOR_FITTING: [
-        {
-            "name": "send_to_qc",
-            "label": "ارسال به کنترل کیفیت",
-            "icon": "fas fa-clipboard-check",
-            "class": "btn-warning",
-            "route": None,
-        },
+        {"name": "mark_fitting_completed", "label": "پرو انجام شد", "icon": "fas fa-check",
+         "class": "btn-outline-info", "route": None},
+        {"name": "send_to_qc", "label": "ارسال به کنترل کیفیت", "icon": "fas fa-clipboard-check",
+         "class": "btn-warning", "route": None},
+        {"name": "request_revision", "label": "نیاز به اصلاح", "icon": "fas fa-undo",
+         "class": "btn-outline-danger", "route": None},
     ],
     ITEM_STATUS_QC_PENDING: [
         {
@@ -132,6 +133,8 @@ WORKSHOP_ITEM_ACTIONS = {
             "class": "btn-success",
             "route": None,
         },
+        {"name": "request_revision", "label": "رد کنترل کیفیت / نیاز به اصلاح",
+         "icon": "fas fa-undo", "class": "btn-outline-danger", "route": None},
     ],
     ITEM_STATUS_QC_APPROVED: [
         {
@@ -152,11 +155,23 @@ WORKSHOP_ITEM_ACTIONS = {
             "confirm": "آیا از ثبت تحویل این محصول اطمینان دارید؟",
         },
     ],
+    ITEM_STATUS_FITTING_COMPLETED: [
+        {"name": "send_to_qc", "label": "ارسال به کنترل کیفیت", "icon": "fas fa-clipboard-check",
+         "class": "btn-warning", "route": None},
+        {"name": "mark_ready", "label": "آماده تحویل", "icon": "fas fa-check-circle",
+         "class": "btn-success", "route": None},
+        {"name": "request_revision", "label": "نیاز به اصلاح", "icon": "fas fa-undo",
+         "class": "btn-outline-danger", "route": None},
+    ],
+    ITEM_STATUS_NEEDS_REVISION: [
+    {"name": "start_manufacturing", "label": "شروع اصلاح", "icon": "fas fa-tools",
+     "class": "btn-primary", "route": None},
+],
 }
 
 
 def get_available_item_actions(item):
-    
+
     SPECS_GATED_ACTIONS = {'start_manufacturing', 'mark_sent_to_supplier'}
     actions = WORKSHOP_ITEM_ACTIONS.get(item.status, [])
     available_actions = []

@@ -679,23 +679,23 @@
                             جستجو بر اساس نام، پرونده، موبایل، محصول یا شماره سفارش
                         </div>
                         <div class="d-flex flex-wrap gap-2 mb-3">
-                            <a href="?{% if search %}q={{ search }}{% endif %}"
+                            <a href="?{{ base_query }}"
                             class="btn btn-sm {% if not quick_filter %}btn-dark{% else %}btn-outline-dark{% endif %}">
                                 همه
                             </a>
-                            <a href="?quick=today{% if search %}&q={{ search }}{% endif %}"
+                            <a href="?{% if base_query %}{{ base_query }}&{% endif %}quick=today"
                             class="btn btn-sm {% if quick_filter == 'today' %}btn-warning{% else %}btn-outline-warning{% endif %}">
                                 موعد امروز
                             </a>
-                            <a href="?quick=overdue{% if search %}&q={{ search }}{% endif %}"
+                            <a href="?{% if base_query %}{{ base_query }}&{% endif %}quick=overdue"
                             class="btn btn-sm {% if quick_filter == 'overdue' %}btn-danger{% else %}btn-outline-danger{% endif %}">
                                 دیرکرد‌دار
                             </a>
-                            <a href="?quick=awaiting_supplier{% if search %}&q={{ search }}{% endif %}"
+                            <a href="?{% if base_query %}{{ base_query }}&{% endif %}quick=awaiting_supplier"
                             class="btn btn-sm {% if quick_filter == 'awaiting_supplier' %}btn-info{% else %}btn-outline-info{% endif %}">
                                 منتظر تامین‌کننده
                             </a>
-                            <a href="?quick=ready{% if search %}&q={{ search }}{% endif %}"
+                            <a href="?{% if base_query %}{{ base_query }}&{% endif %}quick=ready"
                             class="btn btn-sm {% if quick_filter == 'ready' %}btn-success{% else %}btn-outline-success{% endif %}">
                                 آماده تحویل
                             </a>
@@ -707,7 +707,7 @@
 
             <div class="ws-card-body">
                 <form method="get" class="row g-3">
-
+                    <input type="hidden" name="quick" value="{{ quick_filter }}">
                     <div class="col-xl-5 col-lg-5">
                         <label class="form-label" for="search-query">
                             جستجو
@@ -1060,7 +1060,7 @@
                             {% if orders.has_previous %}
                                 <li class="page-item">
                                     <a class="page-link"
-                                       href="?page={{ orders.previous_page_number }}&q={{ search_query }}&status={{ selected_status }}&priority={{ selected_priority }}">
+                                       href="?{{ query_string }}&page={{ orders.previous_page_number }}">
                                         <i class="fas fa-chevron-right me-1"></i>
                                         قبلی
                                     </a>
@@ -1078,7 +1078,7 @@
                             {% if orders.has_next %}
                                 <li class="page-item">
                                     <a class="page-link"
-                                       href="?page={{ orders.next_page_number }}&q={{ search_query }}&status={{ selected_status }}&priority={{ selected_priority }}">
+                                       href=href="?{{ query_string }}&page={{ orders.next_page_number }}">
                                         بعدی
                                         <i class="fas fa-chevron-left ms-1"></i>
                                     </a>

@@ -129,3 +129,22 @@ class WorkshopStatusLog(models.Model):
 
     def __str__(self):
         return f'{self.get_action_display()} - سفارش #{self.order_id}'
+    
+    @property
+    def old_status_label(self):
+        return _label(OrderItem.ITEM_STATUS_CHOICES, self.old_status)
+
+    @property
+    def new_status_label(self):
+        return _label(OrderItem.ITEM_STATUS_CHOICES, self.new_status)
+
+    @property
+    def old_order_status_label(self):
+        return _label(Order.STATUS_CHOICES, self.old_order_status)
+
+    @property
+    def new_order_status_label(self):
+        return _label(Order.STATUS_CHOICES, self.new_order_status)
+
+def _label(choices, value):
+    return dict(choices).get(value, value) if value else None

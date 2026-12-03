@@ -20,7 +20,8 @@ from apps.workshop.constants import (
     TERMINAL_ITEM_STATUSES,
 )
 from apps.workshop.services.specs import get_spec_context
-
+from apps.reception.utils import normalize_digits
+from apps.workshop.selectors.orders import workshop_orders_queryset, apply_quick_filter
 ACTIVE_ITEM_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
 
 @login_required
@@ -28,57 +29,47 @@ ACTIVE_ITEM_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
 def workshop_order_list(request):
     orders = workshop_orders_queryset()
 
-    search = request.GET.get('q', '').strip()
+    search = normalize_digits(request.GET.get('q', '')).strip()
     status = request.GET.get('status', '').strip()
     priority = request.GET.get('priority', '').strip()
-    quick_filter = request.GET.get('quick', '').strip()
+    quick = request.GET.get('quick', '').strip()
 
-    if search:
-        orders = orders.filter(
-            Q(patient__first_name__icontains=search) |
-            Q(patient__last_name__icontains=search) |
-            Q(id__icontains=search)
-        )
+    for term in search.split():
+        cond = (Q(patient__first_name__icontains=term) |
+                Q(patient__last_name__icontains=term) |
+                Q(patient__case_number__icontains=term) |
+                Q(patient__phone__icontains=term) |
+                Q(items__service__name__icontains=term))
+        if term.isdigit():
+            cond |= Q(id=int(term))
+        orders = orders.filter(cond)
 
     if status:
         orders = orders.filter(status=status)
-
     if priority:
         orders = orders.filter(priority=priority)
 
-    today = timezone.localdate()
+    orders = apply_quick_filter(orders, quick).order_by('-created_at', '-id')
+    page_obj = Paginator(orders, 20).get_page(request.GET.get('page'))
 
-    if quick_filter == 'today':
-        orders = orders.filter(
-            items__expected_delivery_date=today,
-            items__status__in=ACTIVE_ITEM_STATUSES,
-        ).distinct()
+    params = request.GET.copy()
+    params.pop('page', None)
+    query_string = params.urlencode()
+    params.pop('quick', None)
+    base_query = params.urlencode()
 
-    elif quick_filter == 'overdue':
-        orders = orders.filter(
-            items__expected_delivery_date__lt=today,
-            items__status__in=ACTIVE_ITEM_STATUSES,
-        ).distinct()
-
-    elif quick_filter == 'awaiting_supplier':
-        orders = orders.filter(
-            items__status__in=[
-                ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
-                ITEM_STATUS_AWAITING_SUPPLIER,
-            ]
-        ).distinct()
-
-    elif quick_filter == 'ready':
-        orders = orders.filter(items__status=ITEM_STATUS_READY).distinct()
-
-    context = {
-        'orders': orders,
-        'search': search,
-        'status': status,
-        'priority': priority,
-        'quick_filter': quick_filter,
-    }
-    return render(request, 'workshop/order_list.html', context)
+    return render(request, 'workshop/order_list.html', {
+        'orders': page_obj,
+        'search_query': search,
+        'selected_status': status,
+        'selected_priority': priority,
+        'quick_filter': quick,
+        'status_choices': [(v, l) for v, l in Order.STATUS_CHOICES
+                           if v not in ('draft', 'cancelled')],
+        'priority_choices': Order.PRIORITY_CHOICES,
+        'query_string': query_string,
+        'base_query': base_query,
+    })
 
 
 @login_required

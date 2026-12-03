@@ -19,6 +19,8 @@ from apps.workshop.constants import (
     LOCKED_ORDER_STATUSES,
     SEND_TO_MANUFACTURER,
     SEND_TO_WORKSHOP,
+    ITEM_STATUS_FITTING_COMPLETED,
+    ITEM_STATUS_NEEDS_REVISION
 )
 from apps.workshop.exceptions import (
     InvalidItemTransitionError,
@@ -120,6 +122,7 @@ class WorkshopWorkflowService:
             item=item,
             new_status=ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
             description=description,
+            
         )
 
     def mark_sent_to_supplier(self, item, description=""):
@@ -163,6 +166,14 @@ class WorkshopWorkflowService:
             new_status=ITEM_STATUS_READY,
             description=description,
         )
+    
+    def mark_fitting_completed(self, item, description=""):
+        return self.transition_item(item=item, new_status=ITEM_STATUS_FITTING_COMPLETED,
+                                    description=description)
+
+    def request_revision(self, item, description=""):
+        return self.transition_item(item=item, new_status=ITEM_STATUS_NEEDS_REVISION,
+                                    description=description)
 
     def deliver_item(self, item, description="", delivered_at=None):
         return self.transition_item(

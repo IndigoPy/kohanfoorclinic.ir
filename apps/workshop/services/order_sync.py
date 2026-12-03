@@ -28,76 +28,35 @@ from apps.workshop.constants import (
     SEND_TO_WORKSHOP,
 )
 
+NOT_STARTED = {ITEM_STATUS_DRAFT, ITEM_STATUS_PENDING}
+DONE = {ITEM_STATUS_READY, ITEM_STATUS_QC_APPROVED, ITEM_STATUS_DELIVERED}
+
 
 def sync_order_status(order, updated_by=None, create_log=True):
-    """
-    Sync parent order status based on workshop order items.
-
-    OrderItem is the source of truth for production workflow.
-    Order.status remains a summarized status for reception/dashboard.
-    """
-
     if order.status in LOCKED_ORDER_STATUSES:
         return order.status
 
     old_order_status = order.status
 
-    item_statuses = list(
-        order.items.filter(send_to=SEND_TO_WORKSHOP)
+    # همه‌ی اقلام (کارگاهی + تأمین‌کننده) به‌جز لغوشده‌ها
+    active = list(
+        order.items.exclude(status=ITEM_STATUS_CANCELLED)
         .values_list("status", flat=True)
     )
-
-    if not item_statuses:
+    if not active:
         return order.status
 
-    active_statuses = [
-        status for status in item_statuses
-        if status != ITEM_STATUS_CANCELLED
-    ]
-
-    if not active_statuses:
-        return order.status
-
-    if all(status == ITEM_STATUS_DELIVERED for status in active_statuses):
+    if all(s == ITEM_STATUS_DELIVERED for s in active):
         new_order_status = ORDER_STATUS_DELIVERED
-
-    elif all(
-        status in {
-            ITEM_STATUS_READY,
-            ITEM_STATUS_QC_APPROVED,
-            ITEM_STATUS_DELIVERED,
-        }
-        for status in active_statuses
-    ):
+    elif all(s in DONE for s in active):
         new_order_status = ORDER_STATUS_READY
-
-    elif any(
-        status in {
-            ITEM_STATUS_WORKSHOP_QUEUE,
-            ITEM_STATUS_MANUFACTURING,
-            ITEM_STATUS_READY_FOR_FITTING,
-            ITEM_STATUS_FITTING_COMPLETED,
-            ITEM_STATUS_QC_PENDING,
-            ITEM_STATUS_NEEDS_REVISION,
-            ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
-            ITEM_STATUS_AWAITING_SUPPLIER,
-            ITEM_STATUS_RECEIVED_FROM_SUPPLIER,
-        }
-        for status in active_statuses
-    ):
-        new_order_status = ORDER_STATUS_MANUFACTURING
-
-    elif any(
-        status in {
-            ITEM_STATUS_PENDING,
-            ITEM_STATUS_DRAFT,
-        }
-        for status in active_statuses
-    ):
-        new_order_status = ORDER_STATUS_CONFIRMED
-
+    elif any(s not in NOT_STARTED and s != ITEM_STATUS_WORKSHOP_QUEUE for s in active):
+        new_order_status = ORDER_STATUS_MANUFACTURING     # حداقل یک قلم کارش شروع شده
+    elif any(s == ITEM_STATUS_WORKSHOP_QUEUE for s in active):
+        new_order_status = ORDER_STATUS_CONFIRMED         # فقط در صف کارگاه
     else:
         new_order_status = order.status
+
 
     if new_order_status == old_order_status:
         return order.status

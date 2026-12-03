@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Prefetch, Sum, Value
 from django.core.paginator import Paginator
+
+from apps.workshop.views import items
 from ..models import Patient, Document, Order
 from apps.core.decorators import group_required
 from django.http import JsonResponse
@@ -68,7 +70,7 @@ def reception_dashboard(request):
     # ────── ۲. لیست کامل بیماران (برای جدول پایین) ──────
     patients_qs = Patient.objects.all().order_by('-created_at').prefetch_related(
         Prefetch(
-            'orders',                                      # ← related_name درست
+            'orders',
             queryset=Order.objects.order_by('-created_at'),
             to_attr='all_orders'
         )
@@ -76,7 +78,8 @@ def reception_dashboard(request):
 
     if search_query:
         patients_qs = patients_qs.annotate(
-            search_name=Concat('first_name', Value(' '), 'last_name', output_field=models.CharField())).filter(
+            search_name=Concat('first_name', Value(' '), 'last_name', output_field=models.CharField())
+        ).filter(
             Q(search_name__icontains=search_query) |
             Q(first_name__icontains=search_query) |
             Q(last_name__icontains=search_query) |
@@ -105,34 +108,31 @@ def reception_dashboard(request):
             first_item = last_order.orderitem_set.first() if hasattr(
                 last_order, 'orderitem_set') else None
             patient.last_order_summary = first_item.service if first_item else (
-                'سفارش جدید')  #last_order.orders_note
+                'سفارش جدید')
         else:
             patient.has_order = False
             patient.last_visit_date = None
             patient.last_order_date = None
             patient.last_order_summary = 'بدون سفارش'
 
-    # ────── ۳. Pagination (انتقال به پیش از شرط AJAX) ──────
+    # ────── ۳. Pagination ──────
     paginator = Paginator(patients, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
 
     # ────── ۴. AJAX جستجو ──────
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         html = render_to_string('reception/partials/patients_list.html', {
-            'patients': page_obj,  # ← تغییر مهم: ارسال لیست صفحه‌بندی شده به جای کل بیماران
+            'patients': page_obj,
             'search_query': search_query,
         }, request=request)
         return JsonResponse({'html': html})
 
-    # ────── ۵. رندر نهایی در حالت عادی ──────
+    # ────── ۵. رندر نهایی ──────
     context = {
-        # برای کارت‌های بالا
         'waiting_exam_new_patients': waiting_exam_new_patients,
         'waiting_exam_appointments': waiting_exam_appointments,
         'in_delivery_appointments': in_delivery_appointments,
         'waiting_qc_appointments': waiting_qc_appointments,
-
-        # لیست کامل برای جدول
         'patients': page_obj,
         'search_query': search_query,
     }

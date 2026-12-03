@@ -12,13 +12,12 @@ from apps.reception.models import Order
 @login_required
 def main_dashboard(request):
     user = request.user
-
+    today = timezone.now().date()
     # آمار کلی سفارش‌ها
     ready_orders_count = Order.objects.filter(status='ready').count()
     urgent_ready_count = Order.objects.filter(
         status='ready', priority='urgent').count()
-    today_orders_count = Order.objects.filter(
-        created_at__date__gte=timezone.now().date()).count()
+    today_orders_count = Order.objects.exclude(status='draft').filter(created_at__date=today).count()
     today_delivered_count = Order.objects.filter(
         delivered_at__gte=timezone.now().date()).count()
     # today_delivered_count = Order.objects.filter(

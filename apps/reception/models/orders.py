@@ -436,15 +436,13 @@ class OrderItem(TimeStampedModel):
             return self.price_at_order
         
     @property
+    def item_total(self):
+        return (self.price_at_order - self.discount) * self.quantity + self.designs_total_price
+
+    @property
     def formatted_item_total(self):
-        """
-        محاسبه قیمت کل این آیتم:
-        (قیمت واحد × تعداد) + (مجموع قیمت طراحی‌های این آیتم)
-        """
         try:
-            base_total = self.price_at_order * self.quantity
-            final_total = base_total + self.designs_total_price
-            return "{:,}".format(int(float(final_total)))
+            return "{:,}".format(int(self.item_total))
         except (ValueError, TypeError):
             return "0"
         
@@ -571,6 +569,8 @@ class OrderService:
         items_data = order_data.get('items', []) or []
         order_datetime = cls._parse_order_datetime(order_data.get('order_date'))
 
+        saved_item_ids = []
+        
         valid_items = []
         for idx, item in enumerate(items_data, start=1):
             if item.get('service_id'):
@@ -633,6 +633,7 @@ class OrderService:
                 order_item.discount = discount
                 order_item.save(update_fields=['price_at_order', 'discount', 'updated_at'])
                 kept_ids.add(order_item.id)
+                saved_item_ids.append(order_item.id)
                 continue
 
             delivery_date = item.get('delivery_date') or None
@@ -714,6 +715,7 @@ class OrderService:
         if invoiced and order.total_price != old_total:
             raise ValueError('برای این سفارش فاکتور صادر شده و تغییر مبلغ آن مجاز نیست.')
         order.update_payment_status()
+        order.saved_item_ids = saved_item_ids
         return order
 
 

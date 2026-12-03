@@ -502,7 +502,7 @@
                                         {{ stats.confirmed }}
                                     </div>
                                     <div class="stat-hint mt-2">
-                                        سفارش‌های تأیید شده برای شروع تولید
+                                       «سفارش‌هایی که اقلامشان در صف کارگاه است»
                                     </div>
                                 </div>
 
@@ -553,6 +553,54 @@
                                     </div>
                                     <div class="stat-hint mt-2">
                                         سفارش‌های تکمیل‌شده و آماده تحویل
+                                    </div>
+                                </div>
+
+                                <div class="stat-icon success">
+                                    <i class="fas fa-box-open"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <a href="{% url 'workshop:order-list' %}?status=ready"
+                   class="stat-card-link">
+                    <div class="stat-card success h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-label mb-2">دیرکرددار</div>
+                                    <div class="stat-value text-success">
+                                        {{ stats.overdue }}
+                                    </div>
+                                    <div class="stat-hint mt-2">
+                                       «سفارش‌های دیرکرددار»
+                                    </div>
+                                </div>
+
+                                <div class="stat-icon success">
+                                    <i class="fas fa-box-open"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <a href="{% url 'workshop:order-list' %}?status=ready"
+                   class="stat-card-link">
+                    <div class="stat-card success h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-label mb-2">آماده تحویل</div>
+                                    <div class="stat-value text-success">
+                                        {{ stats.awaiting_supplier }}
+                                    </div>
+                                    <div class="stat-hint mt-2">
+                                       «منتظر تأمین‌کننده»
                                     </div>
                                 </div>
 

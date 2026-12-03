@@ -308,7 +308,8 @@ $(function () {
       send_to: 'manufacturer', priority: 'normal', delivery_date: '', notes: '',
       status: 'pending', locked: false, has_size: false, has_schema: false,
       specs_status: 'pending', specs: null, suggested_price: null, designs: [],
-      source: 'manual', open: true
+      source: 'manual', open: true,
+      send_to_confirmed: false
     }, src || {});
     it.uid = ++uidSeq;
     it.unit_price = Math.round(it.unit_price || 0);
@@ -751,9 +752,12 @@ $(function () {
     saving = true; dirty = false;
     $('#save-ind').removeClass('saved').html('<i class="fas fa-spinner fa-spin"></i> در حال ذخیره...');
 
+    const sent = items.filter(i => i.service_id); 
+
     post(true).then(data => {
       if (data.status === 'saved') {
         orderId = data.order_id;
+        (data.item_ids || []).forEach((id, i) => { if (sent[i]) sent[i].item_id = id; });
         setIndicator(true, 'ذخیره شد (' + new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) + ')');
         if (!silent) toast('success', 'پیش‌نویس ذخیره شد.');
       } else { dirty = true; setIndicator(false, 'ذخیره ناموفق: ' + (data.message || '')); if (!silent) toast('error', data.message || 'ذخیره ناموفق'); }

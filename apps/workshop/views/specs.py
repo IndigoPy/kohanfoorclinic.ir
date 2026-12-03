@@ -38,8 +38,11 @@ def update_item_specs(request, item_id):
             messages.success(request, 'همهٔ مشخصات تکمیل شد؛ پرونده به پذیرش بازگشت.')
         elif complete:
             messages.success(request, 'مشخصات محصول تکمیل و تایید شد.')
+        elif changed:
+            messages.success(request, 'پیش‌نویس مشخصات ذخیره شد.')
         else:
             messages.info(request, 'تغییری در مشخصات ایجاد نشده است.')
+            
     except ValueError as exc:
         messages.error(request, str(exc))
 

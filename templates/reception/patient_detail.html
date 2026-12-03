@@ -1549,7 +1549,7 @@
         {% if item.send_to %}
             <div class="d-flex justify-content-between text-muted">
                 <span><i class="fas fa-truck me-1"></i> ارسال به:</span>
-                <span class="fw-bold">{{ item.send_to }}</span>
+                <span class="fw-bold">{{ item.get_send_to_display }}</span>
             </div>
         {% endif %}
     </div>

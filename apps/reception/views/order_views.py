@@ -232,7 +232,13 @@ def _wizard_post(request, *, patient, exam, order=None):
                     and target.measurement_status == 'requested'):
                 raise ValueError(
                     'پرونده در مرحله‌ی اندازه‌گیری کارگاه است و تا بازگشت آن قابل ثبت نیست.')
+            if is_draft and target is not None and target.status != 'draft':
+                raise ValueError('سفارش ثبت‌شده را نمی‌توان به پیش‌نویس برگرداند.')
 
+            if target is None and exam is not None and Order.objects.filter(
+                    examination=exam, status='draft').exclude(measurement_status='none').exists():
+                raise ValueError('این معاینه در جریان اندازه‌گیری کارگاه است؛ از همان پرونده ادامه دهید.')
+            
             order_data.update(
                 order_id=target.id if target else None,
                 patient=patient,
@@ -249,7 +255,10 @@ def _wizard_post(request, *, patient, exam, order=None):
         logger.exception('wizard order save failed')
         return _json_error('خطای غیرمنتظره در ذخیره‌ی سفارش. لطفاً دوباره تلاش کنید.', 500)
 
-    return JsonResponse({'status': 'saved' if is_draft else 'success', 'order_id': saved.id})
+    return JsonResponse({'status': 'saved' if is_draft else 'success',
+                     'order_id': saved.id,
+                     'item_ids': getattr(saved, 'saved_item_ids', [])})
+    
 
 
 # =====================================================================
@@ -892,6 +901,7 @@ def delete_order(request, order_id):
     
 @require_POST
 @login_required
+@group_required('Reception', 'Examiner')
 def add_payment(request, order_id):
     order = get_object_or_404(Order, id=order_id)
     if order.status == 'draft':
@@ -931,6 +941,7 @@ def add_payment(request, order_id):
 
 @require_POST
 @login_required
+@group_required('Reception', 'Examiner')
 def edit_payment(request, payment_id):
     payment = get_object_or_404(Payment, id=payment_id)
     order = payment.order
@@ -969,6 +980,7 @@ def edit_payment(request, payment_id):
 
 @require_POST
 @login_required
+@group_required('Reception', 'Examiner')
 def delete_payment(request, payment_id):
     payment = get_object_or_404(Payment, id=payment_id)
     order = payment.order
@@ -987,6 +999,7 @@ def delete_payment(request, payment_id):
 
 @require_POST
 @login_required
+@group_required('Reception', 'Examiner')
 def issue_order_invoice(request, order_id):
     order = get_object_or_404(
         Order.objects.select_related('patient'),
@@ -1012,6 +1025,7 @@ def issue_order_invoice(request, order_id):
 
 
 @login_required
+@group_required('Reception', 'Examiner')
 def print_order_invoice(request, order_id, print_type):
     allowed_types = {
         'receipt': 'reception/partials/invoices/_order_receipt_print.html',
@@ -1035,7 +1049,10 @@ def print_order_invoice(request, order_id, print_type):
         messages.error(request, 'سفارش پیش‌نویس هنوز ثبت نهایی نشده؛ پرداخت و فاکتور ممکن نیست.')
         return redirect('reception:patient-detail', patient_id=order.patient_id)
     
-    invoice, _ = OrderInvoice.issue_for_order(order, request.user)
+    invoice = getattr(order, 'invoice', None)
+    if invoice is None:
+        messages.error(request, 'ابتدا فاکتور را ثبت کنید.')
+        return redirect('reception:patient-detail', patient_id=order.patient_id)
 
     context = {
         'order': order,
