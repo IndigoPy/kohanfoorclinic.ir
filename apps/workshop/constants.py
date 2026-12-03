@@ -71,6 +71,56 @@ RELEASED_ITEM_STATUSES = (
     | TERMINAL_ITEM_STATUSES
 )
 
+# اقلامی که هنوز به کارگاه/تولیدکننده ارسال نشده‌اند
+PRE_RELEASE_ITEM_STATUSES = {
+    ITEM_STATUS_DRAFT,
+    ITEM_STATUS_PENDING,
+}
+
+# اقلام در جریان کارگاه (ارسال‌شده و هنوز تحویل/لغو نشده)
+ACTIVE_ITEM_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
+
+# تغییر وضعیت‌هایی که بدون نوشتن دلیل مجاز نیستند
+REASON_REQUIRED_STATUSES = {
+    ITEM_STATUS_NEEDS_REVISION,
+    ITEM_STATUS_CANCELLED,
+}
+
+# وضعیت‌هایی که اطلاعات تولیدکننده در آن‌ها قابل ویرایش است
+SUPPLIER_INFO_EDITABLE_STATUSES = {
+    ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
+    ITEM_STATUS_AWAITING_SUPPLIER,
+}
+
+# مراحل صف کاری قلم‌محور: (کلید، عنوان، آیکون، وضعیت‌ها)
+ITEM_STAGES = (
+    ("queue", "در صف کارگاه", "fas fa-inbox", (
+        ITEM_STATUS_WORKSHOP_QUEUE,
+    )),
+    ("supplier", "تولیدکننده", "fas fa-industry", (
+        ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
+        ITEM_STATUS_AWAITING_SUPPLIER,
+        ITEM_STATUS_RECEIVED_FROM_SUPPLIER,
+    )),
+    ("manufacturing", "در حال ساخت", "fas fa-tools", (
+        ITEM_STATUS_MANUFACTURING,
+        ITEM_STATUS_NEEDS_REVISION,
+    )),
+    ("fitting", "پرو", "fas fa-shoe-prints", (
+        ITEM_STATUS_READY_FOR_FITTING,
+        ITEM_STATUS_FITTING_COMPLETED,
+    )),
+    ("qc", "کنترل کیفیت", "fas fa-clipboard-check", (
+        ITEM_STATUS_QC_PENDING,
+        ITEM_STATUS_QC_APPROVED,
+    )),
+    ("ready", "آماده تحویل", "fas fa-check-circle", (
+        ITEM_STATUS_READY,
+    )),
+)
+
+ITEM_STAGE_STATUSES = {key: statuses for key, _, _, statuses in ITEM_STAGES}
+
 ITEM_STATUS_TRANSITIONS = {
     ITEM_STATUS_DRAFT: {
         ITEM_STATUS_PENDING,

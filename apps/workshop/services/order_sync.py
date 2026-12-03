@@ -21,6 +21,8 @@ from apps.workshop.constants import (
     ITEM_STATUS_RECEIVED_FROM_SUPPLIER,
     ITEM_STATUS_WORKSHOP_QUEUE,
     LOCKED_ORDER_STATUSES,
+    ORDER_STATUS_AWAITING,
+    ORDER_STATUS_CANCELLED,
     ORDER_STATUS_CONFIRMED,
     ORDER_STATUS_DELIVERED,
     ORDER_STATUS_MANUFACTURING,
@@ -30,6 +32,10 @@ from apps.workshop.constants import (
 
 NOT_STARTED = {ITEM_STATUS_DRAFT, ITEM_STATUS_PENDING}
 DONE = {ITEM_STATUS_READY, ITEM_STATUS_QC_APPROVED, ITEM_STATUS_DELIVERED}
+# وضعیت‌هایی از سفارش که فقط از روی اقلام کارگاهی تعیین می‌شوند
+WORKSHOP_DRIVEN_ORDER_STATUSES = {
+    ORDER_STATUS_CONFIRMED, ORDER_STATUS_MANUFACTURING, ORDER_STATUS_READY,
+}
 
 
 def sync_order_status(order, updated_by=None, create_log=True):
@@ -43,10 +49,12 @@ def sync_order_status(order, updated_by=None, create_log=True):
         order.items.exclude(status=ITEM_STATUS_CANCELLED)
         .values_list("status", flat=True)
     )
-    if not active:
-        return order.status
 
-    if all(s == ITEM_STATUS_DELIVERED for s in active):
+    if not active:
+        if not order.items.exists():
+            return order.status
+        new_order_status = ORDER_STATUS_CANCELLED         # همه‌ی اقلام لغو شده‌اند
+    elif all(s == ITEM_STATUS_DELIVERED for s in active):
         new_order_status = ORDER_STATUS_DELIVERED
     elif all(s in DONE for s in active):
         new_order_status = ORDER_STATUS_READY
@@ -54,6 +62,9 @@ def sync_order_status(order, updated_by=None, create_log=True):
         new_order_status = ORDER_STATUS_MANUFACTURING     # حداقل یک قلم کارش شروع شده
     elif any(s == ITEM_STATUS_WORKSHOP_QUEUE for s in active):
         new_order_status = ORDER_STATUS_CONFIRMED         # فقط در صف کارگاه
+    elif order.status in WORKSHOP_DRIVEN_ORDER_STATUSES:
+        # اقلامِ در جریان لغو شده‌اند و بقیه هنوز ارسال نشده‌اند
+        new_order_status = ORDER_STATUS_AWAITING
     else:
         new_order_status = order.status
 

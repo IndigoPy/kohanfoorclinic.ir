@@ -14,8 +14,10 @@ class WorkshopStatusLog(models.Model):
     ACTION_MEASUREMENT_REQUEST = 'measurement_request'
     ACTION_MEASUREMENT_COMPLETE = 'measurement_complete'
     ACTION_MEASUREMENT_RETURN = 'measurement_return'
+    ACTION_SUPPLIER_UPDATE = 'supplier_update'
 
     ACTION_CHOICES = [
+        (ACTION_SUPPLIER_UPDATE, 'ثبت/ویرایش اطلاعات تولیدکننده'),
         (ACTION_STATUS_CHANGE, 'تغییر وضعیت آیتم'),
         (ACTION_BULK_STATUS_CHANGE, 'تغییر گروهی وضعیت آیتم‌ها'),
         (ACTION_NOTE_UPDATE, 'ویرایش یادداشت کلی کارگاه'),

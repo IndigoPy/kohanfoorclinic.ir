@@ -15,3 +15,7 @@ class LockedOrderError(WorkshopWorkflowError):
 
 class InvalidWorkshopActionError(WorkshopWorkflowError):
     """Raised when a workflow action cannot be applied to the selected item."""
+
+
+class PaymentRequiredError(WorkshopWorkflowError):
+    """Raised when an item is released before any payment is registered."""

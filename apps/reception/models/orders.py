@@ -153,11 +153,15 @@ class Order(TimeStampedModel):
         return f"Order #{self.id} - {self.patient}"
 
     def recalculate_total(self):
+        # اقلام لغوشده در مبلغ سفارش حساب نمی‌شوند
         items_total = sum(
             (i.price_at_order - i.discount) * i.quantity
             for i in self.items.all()
+            if i.status != 'cancelled'
         )
-        design_total = self.design_items.aggregate(
+        design_total = self.design_items.exclude(
+            order_item__status='cancelled'
+        ).aggregate(
             total=Sum(F("price_at_order") * F("quantity"))
         )["total"] or Decimal('0')
 
@@ -378,6 +382,35 @@ class OrderItem(TimeStampedModel):
         related_name="specs_completed_items", verbose_name="تکمیل‌کننده مشخصات",
     )
     specs_completed_at = models.DateTimeField(null=True, blank=True)
+
+    # اطلاعات تولیدکننده (فقط برای اقلام مسیر «تولیدکننده»)
+    supplier_name = models.CharField(
+        max_length=150, blank=True, default='', verbose_name="نام تولیدکننده")
+    supplier_order_ref = models.CharField(
+        max_length=100, blank=True, default='',
+        verbose_name="شماره/کد سفارش نزد تولیدکننده")
+    supplier_expected_date = models.DateField(
+        null=True, blank=True, db_index=True,
+        verbose_name="تاریخ دریافت مورد انتظار از تولیدکننده")
+    supplier_sent_at = models.DateField(
+        null=True, blank=True, verbose_name="تاریخ ارسال به تولیدکننده")
+    supplier_received_at = models.DateField(
+        null=True, blank=True, verbose_name="تاریخ دریافت از تولیدکننده")
+
+    # لغو قلم
+    cancel_reason = models.TextField(blank=True, default='', verbose_name="دلیل لغو")
+    cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان لغو")
+    cancelled_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="cancelled_order_items", verbose_name="لغوکننده",
+    )
+
+    @property
+    def supplier_delay_days(self):
+        """تعداد روز تاخیر تولیدکننده؛ صفر اگر هنوز موعد نرسیده یا قلم دریافت شده."""
+        if self.status != 'awaiting_supplier' or not self.supplier_expected_date:
+            return 0
+        return max(0, (timezone.localdate() - self.supplier_expected_date).days)
 
     @property
     def suggested_size_price(self):
@@ -702,6 +735,8 @@ class OrderService:
                 continue
             if old.status in cls.REMOVABLE_STATUSES:
                 old.delete()
+            elif old.status == 'cancelled':
+                continue          # قلم لغوشده برای سوابق نگه داشته می‌شود
             else:
                 raise ValueError(
                     f'قلم «{old.service.name}» به کارگاه/تامین‌کننده ارسال شده و قابل حذف نیست.')

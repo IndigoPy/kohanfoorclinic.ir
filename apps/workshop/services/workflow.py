@@ -3,9 +3,10 @@
 from django.db import transaction
 from django.utils import timezone
 
-from apps.reception.models import OrderItem
+from apps.reception.models import OrderInvoice, OrderItem
 from apps.workshop.constants import (
     ITEM_STATUS_AWAITING_SUPPLIER,
+    ITEM_STATUS_CANCELLED,
     ITEM_STATUS_DELIVERED,
     ITEM_STATUS_MANUFACTURING,
     ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
@@ -17,6 +18,8 @@ from apps.workshop.constants import (
     ITEM_STATUS_TRANSITIONS,
     ITEM_STATUS_WORKSHOP_QUEUE,
     LOCKED_ORDER_STATUSES,
+    PRE_RELEASE_ITEM_STATUSES,
+    REASON_REQUIRED_STATUSES,
     SEND_TO_MANUFACTURER,
     SEND_TO_WORKSHOP,
     ITEM_STATUS_FITTING_COMPLETED,
@@ -26,6 +29,7 @@ from apps.workshop.exceptions import (
     InvalidItemTransitionError,
     InvalidWorkshopActionError,
     LockedOrderError,
+    PaymentRequiredError,
     WorkshopWorkflowError,
 )
 from apps.workshop.services.order_sync import sync_order_status
@@ -72,6 +76,33 @@ class WorkshopWorkflowService:
             raise InvalidWorkshopActionError(
                 'ابتدا مشخصات و اندازه‌گیری این محصول باید تکمیل و تایید شود.'
             )
+
+        description = (description or "").strip()
+
+        if new_status in REASON_REQUIRED_STATUSES and not description:
+            raise InvalidWorkshopActionError(
+                'برای این تغییر وضعیت نوشتن دلیل الزامی است.'
+            )
+
+        if new_status == ITEM_STATUS_CANCELLED:
+            self._validate_cancellation(item)
+
+        elif not force and old_status in PRE_RELEASE_ITEM_STATUSES:
+            # خروج از «در انتظار» یعنی ارسال به کارگاه/تولیدکننده
+            self._validate_payment(item.order)
+
+        if (not force and new_status == ITEM_STATUS_AWAITING_SUPPLIER
+                and not item.supplier_name):
+            raise InvalidWorkshopActionError(
+                'ابتدا نام تولیدکننده را در بخش «اطلاعات تولیدکننده» ثبت کنید.'
+            )
+
+        if new_status == ITEM_STATUS_DELIVERED and delivered_at:
+            if delivered_at > timezone.localdate():
+                raise InvalidWorkshopActionError(
+                    'تاریخ تحویل نمی‌تواند در آینده باشد.'
+                )
+
         update_fields = ["status", "updated_at"]
 
         item.status = new_status
@@ -86,7 +117,27 @@ class WorkshopWorkflowService:
             item.delivered_by = None
             update_fields.extend(["delivered_at", "delivered_by"])
 
+        if new_status == ITEM_STATUS_AWAITING_SUPPLIER:
+            item.supplier_sent_at = timezone.localdate()
+            item.supplier_received_at = None
+            update_fields.extend(["supplier_sent_at", "supplier_received_at"])
+
+        elif new_status == ITEM_STATUS_RECEIVED_FROM_SUPPLIER:
+            item.supplier_received_at = timezone.localdate()
+            update_fields.append("supplier_received_at")
+
+        elif new_status == ITEM_STATUS_CANCELLED:
+            item.cancel_reason = description
+            item.cancelled_at = timezone.now()
+            item.cancelled_by = self.user
+            update_fields.extend(["cancel_reason", "cancelled_at", "cancelled_by"])
+
         item.save(update_fields=update_fields)
+
+        if new_status == ITEM_STATUS_CANCELLED:
+            # قلم لغوشده از مبلغ سفارش کم می‌شود
+            item.order.recalculate_total()
+            item.order.update_payment_status()
 
         self._create_item_status_log(
             item=item,
@@ -175,6 +226,13 @@ class WorkshopWorkflowService:
         return self.transition_item(item=item, new_status=ITEM_STATUS_NEEDS_REVISION,
                                     description=description)
 
+    def cancel_item(self, item, description=""):
+        return self.transition_item(
+            item=item,
+            new_status=ITEM_STATUS_CANCELLED,
+            description=description,
+        )
+
     def deliver_item(self, item, description="", delivered_at=None):
         return self.transition_item(
             item=item,
@@ -203,12 +261,29 @@ class WorkshopWorkflowService:
                 "امکان تغییر وضعیت آیتم برای سفارش قفل‌شده وجود ندارد."
             )
 
+    def _validate_payment(self, order):
+        """ارسال به کارگاه/تولیدکننده فقط پس از ثبت حداقل یک پرداخت."""
+        if order.total_price > 0 and order.total_paid <= 0:
+            raise PaymentRequiredError(
+                'تا زمانی که هیچ پرداختی (بیعانه) برای این سفارش ثبت نشده، '
+                'ارسال اقلام به کارگاه یا تولیدکننده امکان‌پذیر نیست.'
+            )
+
+    def _validate_cancellation(self, item):
+        if OrderInvoice.objects.filter(order=item.order).exists():
+            raise InvalidWorkshopActionError(
+                'برای این سفارش فاکتور صادر شده و لغو قلم مبلغ آن را تغییر می‌دهد؛ '
+                'لغو قلم مجاز نیست.'
+            )
+
     def _validate_transition(self, old_status, new_status):
         allowed_statuses = ITEM_STATUS_TRANSITIONS.get(old_status, set())
 
         if new_status not in allowed_statuses:
+            labels = dict(OrderItem.ITEM_STATUS_CHOICES)
             raise InvalidItemTransitionError(
-                f"تغییر وضعیت از {old_status} به {new_status} مجاز نیست."
+                f"تغییر وضعیت از «{labels.get(old_status, old_status)}» به "
+                f"«{labels.get(new_status, new_status)}» مجاز نیست."
             )
 
     def _validate_status_matches_route(self, item, new_status):

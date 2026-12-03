@@ -481,10 +481,10 @@
     "semantic_hash": "ddc5a9afadffb94acfa6c6ea7a72076f"
   },
   "apps/reception/models/orders.py": {
-    "mtime": 1794405878.189,
-    "seen": 1796303787.0661738,
-    "ast_hash": "6e2155762d45ac49d5b884186f6e3a37",
-    "semantic_hash": "6e2155762d45ac49d5b884186f6e3a37"
+    "mtime": 1796309320.155,
+    "seen": 1796309372.4194963,
+    "ast_hash": "5e614a23b416a0d6b43f7e7ba13a48d0",
+    "semantic_hash": "5e614a23b416a0d6b43f7e7ba13a48d0"
   },
   "apps/reception/models/patient.py": {
     "mtime": 1794146100.541,
@@ -649,16 +649,16 @@
     "semantic_hash": "d11787b8562bf0c99ac9dfbb7ffa67fe"
   },
   "apps/workshop/constants.py": {
-    "mtime": 1785228536.879,
-    "seen": 1796303787.1288867,
-    "ast_hash": "a9077ebbecbab5846e9d702c6040ac43",
-    "semantic_hash": "a9077ebbecbab5846e9d702c6040ac43"
+    "mtime": 1796309393.238,
+    "seen": 1796309462.4322734,
+    "ast_hash": "a78052e21f071db73baa6c654c60b5a1",
+    "semantic_hash": "a78052e21f071db73baa6c654c60b5a1"
   },
   "apps/workshop/exceptions.py": {
-    "mtime": 1784809437.283,
-    "seen": 1796303787.1309967,
-    "ast_hash": "4a432c7b468995de0a2fe49ab43ad8cb",
-    "semantic_hash": "4a432c7b468995de0a2fe49ab43ad8cb"
+    "mtime": 1796309396.396,
+    "seen": 1796309462.4322734,
+    "ast_hash": "199dc620efc9909b5feaa914c7e20174",
+    "semantic_hash": "199dc620efc9909b5feaa914c7e20174"
   },
   "apps/workshop/logging.py": {
     "mtime": 1784473080.806,
@@ -685,10 +685,10 @@
     "semantic_hash": "bea07e6d2b8dce396fe21baa61b34956"
   },
   "apps/workshop/models/logs.py": {
-    "mtime": 1794409882.421,
-    "seen": 1796303787.1430779,
-    "ast_hash": "01cfcb50d06f96159c34de6da5bdcb7b",
-    "semantic_hash": "01cfcb50d06f96159c34de6da5bdcb7b"
+    "mtime": 1796309413.293,
+    "seen": 1796309462.4849315,
+    "ast_hash": "7b8cdd140820146a7050002bdb8efc81",
+    "semantic_hash": "7b8cdd140820146a7050002bdb8efc81"
   },
   "apps/workshop/selectors/actions.py": {
     "mtime": 1794409234.666,
@@ -721,10 +721,10 @@
     "semantic_hash": "0dfcc7ec0e72970c209fb4fc4078ffdd"
   },
   "apps/workshop/services/order_sync.py": {
-    "mtime": 1794405321.743,
-    "seen": 1796303787.1564,
-    "ast_hash": "5fb4c18dfd19e76033551192693c5a35",
-    "semantic_hash": "5fb4c18dfd19e76033551192693c5a35"
+    "mtime": 1796309558.603,
+    "seen": 1796309624.1305006,
+    "ast_hash": "a7ec506354b603ce0ac50ddc2dc7b7f1",
+    "semantic_hash": "a7ec506354b603ce0ac50ddc2dc7b7f1"
   },
   "apps/workshop/services/specs.py": {
     "mtime": 1794400820.746,
@@ -733,10 +733,10 @@
     "semantic_hash": "1f52bb10438a791e7d52e0df20968d7e"
   },
   "apps/workshop/services/workflow.py": {
-    "mtime": 1794409581.091,
-    "seen": 1796303787.1613607,
-    "ast_hash": "cc8d9d8c2df562d057daf79ecf3d1f31",
-    "semantic_hash": "cc8d9d8c2df562d057daf79ecf3d1f31"
+    "mtime": 1796309390.632,
+    "seen": 1796309462.5889688,
+    "ast_hash": "d0c21854ac344a19a8692f40b6707499",
+    "semantic_hash": "d0c21854ac344a19a8692f40b6707499"
   },
   "apps/workshop/tests.py": {
     "mtime": 1784035352.629,
@@ -1584,5 +1584,11 @@
     "seen": 1796303787.5149567,
     "ast_hash": "3e6e33cd306b1235add3d25fcda8541d",
     "semantic_hash": "3e6e33cd306b1235add3d25fcda8541d"
+  },
+  "apps/workshop/services/logging.py": {
+    "mtime": 1796306194.189,
+    "seen": 1796306242.8487377,
+    "ast_hash": "fc2fe9513915a965ccf1d0596b2dbcc9",
+    "semantic_hash": "fc2fe9513915a965ccf1d0596b2dbcc9"
   }
 }
