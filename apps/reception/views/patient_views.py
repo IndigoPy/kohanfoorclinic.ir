@@ -5,7 +5,6 @@ from django.contrib import messages
 from django.db.models import Q, Prefetch, Sum, Value
 from django.core.paginator import Paginator
 
-from apps.workshop.views import items
 from ..models import Patient, Document, Order
 from apps.core.decorators import group_required
 from django.http import JsonResponse
