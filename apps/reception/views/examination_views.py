@@ -14,6 +14,7 @@ from ..models import (
     Observation, ServicesCategory, ServiceDynamicField,
 )
 from ..utils import parse_jalali_datetime, to_persian_date_str
+from apps.crm.services import log_event   # بالای فایل
 
 
 # =====================================================================
@@ -269,6 +270,8 @@ def edit_examination(request, exam_id):
 def delete_examination(request, exam_id):
     exam = get_object_or_404(Examination, id=exam_id)
     patient_id = exam.patient_id
+    log_event(event_type='exam_deleted', patient=exam.patient, user=request.user,
+          description=f'معاینه {to_persian_date_str(exam.exam_date)} حذف شد')
     exam.delete()
     messages.success(request, 'معاینه با موفقیت حذف شد.')
     return redirect('reception:patient-detail', patient_id=patient_id)

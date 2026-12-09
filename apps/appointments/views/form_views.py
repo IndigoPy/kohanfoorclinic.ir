@@ -12,6 +12,8 @@ import json
 from django.views.generic import DetailView
 from apps.calls.services import queue_sms_commands
 import re
+from apps.crm.services import log_event   # بالای فایل
+
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +177,13 @@ class SendSMSView(View):
 
         commands = queue_sms_commands(valid_phones, message_text)
 
+        log_event(
+            event_type='sms_out', patient=appointment.patient, appointment=appointment,
+            user=request.user, title='پیامک به مراجع ارسال شد',
+            description=f"به: {'، '.join(valid_phones)}\n{message_text}",
+            data={'phones': valid_phones, 'queued': len(commands)},
+        )
+        
         return JsonResponse({
             'success': True,
             'queued': len(commands),

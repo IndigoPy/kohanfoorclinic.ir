@@ -1,0 +1,71 @@
+{% for f in followups %}
+<div class="fu-card fu-{{ f.state }}" data-id="{{ f.id }}" data-title="{{ f.display_name }} — {{ f.reason_label }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div class="flex-grow-1">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge bg-{{ f.due_color }}{% if f.due_color == 'warning' %} text-dark{% endif %}">
+          <i class="far fa-calendar me-1"></i>{{ f.due_label }}
+        </span>
+        <strong>{{ f.reason_label }}</strong>
+        {% if f.priority == 'high' %}<span class="badge bg-danger bg-opacity-10 text-danger"><i class="fas fa-exclamation me-1"></i>مهم</span>{% endif %}
+        {% if f.source == 'auto' %}<span class="badge bg-secondary bg-opacity-10 text-secondary">خودکار</span>{% endif %}
+        {% if f.snooze_count %}<span class="badge bg-light text-muted border">{{ f.snooze_count }} بار تعویق</span>{% endif %}
+      </div>
+
+      {% if show_patient %}
+      <div class="mt-2">
+        {% if f.patient_id %}
+          <a href="{% url 'reception:patient-detail' f.patient_id %}" class="fw-bold text-decoration-none text-dark">
+            <i class="fas fa-user-injured text-primary me-1"></i>{{ f.patient.full_name }}
+          </a>
+          <span class="text-muted small ms-2">پرونده {{ f.patient.case_number }}</span>
+          {% if f.patient.phone %}<a href="tel:{{ f.patient.phone }}" class="small ms-2" dir="ltr"><i class="fas fa-phone me-1"></i>{{ f.patient.phone }}</a>{% endif %}
+        {% else %}
+          <span class="fw-bold"><i class="fas fa-user text-secondary me-1"></i>{{ f.display_name }}</span>
+          {% if f.contact_phone %}<a href="tel:{{ f.contact_phone }}" class="small ms-2" dir="ltr">{{ f.contact_phone }}</a>{% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="small text-muted mt-1">
+        سررسید: {{ f.jalali_due }}
+        {% if f.assigned_to %}<span class="ms-3"><i class="fas fa-user-check me-1"></i>{{ f.assigned_to.get_full_name|default:f.assigned_to.username }}</span>
+        {% else %}<span class="ms-3 text-warning"><i class="fas fa-user-slash me-1"></i>بدون مسئول</span>{% endif %}
+        {% if f.created_by %}<span class="ms-3">ایجاد: {{ f.created_by.get_full_name|default:f.created_by.username }}</span>{% endif %}
+      </div>
+
+      {% if f.description %}<div class="fu-note mt-2">{{ f.description|linebreaksbr }}</div>{% endif %}
+
+      {% if f.status != 'open' %}
+      <div class="small text-muted mt-2">
+        {% if f.status == 'done' %}<i class="fas fa-check-circle text-success me-1"></i>انجام شد{% else %}<i class="fas fa-ban me-1"></i>لغو شد{% endif %}
+        — {{ f.jalali_completed }}
+        {% if f.completed_by %}توسط {{ f.completed_by.get_full_name|default:f.completed_by.username }}{% endif %}
+      </div>
+      {% if f.result_note %}<div class="fu-result mt-1">{{ f.result_note|linebreaksbr }}</div>{% endif %}
+      {% endif %}
+    </div>
+
+    {% if f.status == 'open' %}
+    <div class="d-flex flex-wrap gap-1 align-items-start">
+      <button type="button" class="btn btn-success btn-sm" data-fu-action="complete"><i class="fas fa-check me-1"></i>انجام شد</button>
+      <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="fas fa-clock me-1"></i>تعویق</button>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="#" data-fu-action="snooze" data-days="1">فردا</a></li>
+          <li><a class="dropdown-item" href="#" data-fu-action="snooze" data-days="3">۳ روز دیگر</a></li>
+          <li><a class="dropdown-item" href="#" data-fu-action="snooze" data-days="7">یک هفته دیگر</a></li>
+          <li><a class="dropdown-item" href="#" data-fu-action="snooze" data-days="30">یک ماه دیگر</a></li>
+        </ul>
+      </div>
+      <button type="button" class="btn btn-outline-danger btn-sm" data-fu-action="cancel" title="لغو"><i class="fas fa-times"></i></button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% empty %}
+<div class="text-center text-muted py-5">
+  <i class="fas fa-clipboard-check fa-3x mb-3 opacity-25 d-block"></i>
+  موردی برای نمایش وجود ندارد.
+</div>
+{% endfor %}

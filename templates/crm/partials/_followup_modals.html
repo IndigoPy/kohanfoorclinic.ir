@@ -1,0 +1,121 @@
+<!-- ایجاد پیگیری -->
+<div class="modal fade" id="fuCreateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="fuCreateForm" action="{% url 'crm:followup-create' %}" autocomplete="off">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-bell text-warning me-2"></i>پیگیری جدید</h5>
+          <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 small d-none fu-error"></div>
+
+          <input type="hidden" name="patient_id" value="{{ patient.id|default:'' }}">
+          {% if patient %}
+            <div class="mb-3"><span class="text-muted small">مراجع:</span> <strong>{{ patient.full_name }}</strong>
+              <span class="text-muted small">({{ patient.case_number }})</span></div>
+          {% else %}
+            <div class="mb-3 position-relative">
+              <label class="form-label small fw-bold">مراجع <span class="text-danger">*</span></label>
+              <input type="text" id="fuPatientSearch" class="form-control" placeholder="نام، شماره پرونده یا تلفن...">
+              <div id="fuPatientChosen" class="small text-success mt-1 d-none"></div>
+              <div id="fuPatientResults" class="list-group position-absolute w-100 shadow-sm d-none" style="z-index:1060;max-height:220px;overflow:auto"></div>
+            </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">دلیل پیگیری</label>
+            <select name="reason" class="form-select">
+              {% for key, label in reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">سررسید</label>
+            <input type="hidden" name="due_in_days" value="1">
+            <div class="fu-chips mb-2" data-hidden="due_in_days" data-date="due_date">
+              <button type="button" class="fu-chip" data-days="0">امروز</button>
+              <button type="button" class="fu-chip active" data-days="1" data-default="1">فردا</button>
+              <button type="button" class="fu-chip" data-days="3">۳ روز</button>
+              <button type="button" class="fu-chip" data-days="7">یک هفته</button>
+              <button type="button" class="fu-chip" data-days="14">دو هفته</button>
+              <button type="button" class="fu-chip" data-days="30">یک ماه</button>
+            </div>
+            <input type="text" name="due_date" class="form-control" dir="ltr" placeholder="یا تاریخ دلخواه: 1405/04/30">
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-7">
+              <label class="form-label small fw-bold">مسئول</label>
+              <select name="assigned_to" class="form-select">
+                <option value="">بدون مسئول</option>
+                {% for u in users %}<option value="{{ u.id }}" {% if current_user and u.id == current_user.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-5 d-flex align-items-end">
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="priority" value="high" id="fuPriority">
+                <label class="form-check-label" for="fuPriority">مهم</label>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label small fw-bold">توضیحات</label>
+            <textarea name="description" class="form-control" rows="3" maxlength="1000" placeholder="موضوع پیگیری، نکته‌ای که باید یادمان باشد..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+          <button type="submit" class="btn btn-primary px-4"><i class="fas fa-check me-1"></i>ثبت پیگیری</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- انجام پیگیری -->
+<div class="modal fade" id="fuCompleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form id="fuCompleteForm" autocomplete="off">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-check-circle text-success me-2"></i>انجام پیگیری</h5>
+          <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 small d-none fu-error"></div>
+          <div class="fw-bold mb-3" id="fuCompleteTitle"></div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">نتیجه پیگیری</label>
+            <textarea name="result_note" class="form-control" rows="3" maxlength="1000" placeholder="چه شد؟ مراجع چه گفت؟ قرار بعدی..."></textarea>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-bold">پیگیری بعدی لازم است؟</label>
+            <input type="hidden" name="next_due_in_days" value="">
+            <div class="fu-chips mb-2" data-hidden="next_due_in_days" data-date="next_due_date">
+              <button type="button" class="fu-chip active" data-days="" data-default="1">نه، تمام شد</button>
+              <button type="button" class="fu-chip" data-days="1">فردا</button>
+              <button type="button" class="fu-chip" data-days="3">۳ روز</button>
+              <button type="button" class="fu-chip" data-days="7">یک هفته</button>
+              <button type="button" class="fu-chip" data-days="14">دو هفته</button>
+              <button type="button" class="fu-chip" data-days="30">یک ماه</button>
+            </div>
+            <input type="text" name="next_due_date" class="form-control mb-2" dir="ltr" placeholder="یا تاریخ دلخواه: 1405/04/30">
+            <select name="next_reason" class="form-select form-select-sm">
+              <option value="">دلیل پیگیری بعدی: مثل قبلی</option>
+              {% for key, label in reasons %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+          <button type="submit" class="btn btn-success px-4"><i class="fas fa-check me-1"></i>ثبت</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

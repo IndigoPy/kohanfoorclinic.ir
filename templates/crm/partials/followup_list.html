@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load crm_tags %}
+{% block title %}پیگیری مراجعین{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div id="fuRoot" class="py-3" dir="rtl"
+     data-action-url="{% url 'crm:followup-action' pk=0 action='ACTION' %}"
+     data-patient-search-url="{% url 'reception:search-patients-ajax' %}">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-calendar-check text-primary me-2"></i>پیگیری مراجعین</h3>
+      <div class="text-muted small">کارهای پیگیری که باید انجام شود؛ هر تغییر در خط زمانی پرونده ثبت می‌شود</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if review_count %}
+      <a href="{% url 'crm:review-queue' %}" class="btn btn-outline-warning">
+        <i class="fas fa-code-branch me-1"></i> نیازمند تعیین تکلیف <span class="badge bg-danger">{{ review_count }}</span>
+      </a>
+      {% endif %}
+      <button type="button" class="btn btn-primary" data-fu-open="create"><i class="fas fa-plus me-1"></i> پیگیری جدید</button>
+    </div>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="fu-tab {% if scope == 'due' %}active{% endif %}" href="?scope=due{% if qs_no_scope %}&{{ qs_no_scope }}{% endif %}">
+      امروز و عقب‌افتاده
+      <span class="badge {% if counts.overdue %}bg-danger{% else %}bg-light text-dark{% endif %}">{{ counts.due }}</span>
+    </a>
+    <a class="fu-tab {% if scope == 'week' %}active{% endif %}" href="?scope=week{% if qs_no_scope %}&{{ qs_no_scope }}{% endif %}">
+      تا یک هفته آینده <span class="badge bg-light text-dark">{{ counts.week }}</span>
+    </a>
+    <a class="fu-tab {% if scope == 'open' %}active{% endif %}" href="?scope=open{% if qs_no_scope %}&{{ qs_no_scope }}{% endif %}">
+      همه باز <span class="badge bg-light text-dark">{{ counts.open }}</span>
+    </a>
+    <a class="fu-tab {% if scope == 'done' %}active{% endif %}" href="?scope=done{% if qs_no_scope %}&{{ qs_no_scope }}{% endif %}">
+      بسته‌شده <span class="badge bg-light text-dark">{{ counts.done }}</span>
+    </a>
+  </div>
+
+  <form method="get" class="row g-2 mb-4" id="fuFilter">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <div class="col-12 col-md-3">
+      <select name="assignee" class="form-select">
+        <option value="all" {% if assignee == 'all' %}selected{% endif %}>همه مسئول‌ها</option>
+        <option value="me" {% if assignee == 'me' %}selected{% endif %}>مال من</option>
+        <option value="none" {% if assignee == 'none' %}selected{% endif %}>بدون مسئول</option>
+        {% for u in users %}<option value="{{ u.id }}" {% if assignee == u.id|stringformat:'s' %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-3">
+      <select name="reason" class="form-select">
+        <option value="">همه دلیل‌ها</option>
+        {% for key, label in reasons %}<option value="{{ key }}" {% if reason == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-4">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="نام، شماره پرونده یا تلفن...">
+    </div>
+    <div class="col-12 col-md-2 d-grid">
+      <button class="btn btn-outline-primary"><i class="fas fa-search me-1"></i> اعمال</button>
+    </div>
+  </form>
+
+  <div id="fuList">
+    {% include "crm/partials/followup_items.html" %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-4">
+    <ul class="pagination justify-content-center mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?{% if qs_no_page %}{{ qs_no_page }}&{% endif %}page={{ page_obj.previous_page_number }}">قبلی</a></li>
+      {% endif %}
+      <li class="page-item active"><span class="page-link">{{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?{% if qs_no_page %}{{ qs_no_page }}&{% endif %}page={{ page_obj.next_page_number }}">بعدی</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+
+  {% followup_modals %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% include "crm/partials/_followup_js.html" %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  CrmFU.init(document.getElementById('fuRoot'), () => window.location.reload());
+  document.querySelectorAll('#fuFilter select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+});
+</script>
+{% endblock %}

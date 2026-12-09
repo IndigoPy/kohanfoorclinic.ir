@@ -1,0 +1,152 @@
+<script>
+window.CrmFU = (function () {
+  const AJAX = { 'X-Requested-With': 'XMLHttpRequest' };
+
+  function setChip(form, chip) {
+    const box = chip.closest('.fu-chips');
+    box.querySelectorAll('.fu-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    form.elements[box.dataset.hidden].value = chip.dataset.days;
+    form.elements[box.dataset.date].value = '';
+  }
+
+  function bindChips(form) {
+    form.addEventListener('click', function (e) {
+      const chip = e.target.closest('.fu-chip');
+      if (chip) setChip(form, chip);
+    });
+    form.querySelectorAll('.fu-chips').forEach(box => {
+      form.elements[box.dataset.date].addEventListener('input', function () {
+        if (!this.value) return;
+        form.elements[box.dataset.hidden].value = '';
+        box.querySelectorAll('.fu-chip').forEach(c => c.classList.remove('active'));
+      });
+    });
+  }
+
+  function resetForm(form) {
+    form.reset();
+    form.querySelector('.fu-error').classList.add('d-none');
+    form.querySelectorAll('.fu-chips').forEach(box => {
+      const def = box.querySelector('[data-default]');
+      if (def) setChip(form, def);
+    });
+  }
+
+  function init(root, onChange) {
+    const createEl = document.getElementById('fuCreateModal');
+    const completeEl = document.getElementById('fuCompleteModal');
+    const createForm = document.getElementById('fuCreateForm');
+    const completeForm = document.getElementById('fuCompleteForm');
+    const csrf = () => createForm.elements['csrfmiddlewaretoken'].value;
+    const modal = el => bootstrap.Modal.getOrCreateInstance(el);
+    const actionUrl = (id, a) => root.dataset.actionUrl.replace('/0/', '/' + id + '/').replace('ACTION', a);
+
+    bindChips(createForm);
+    bindChips(completeForm);
+
+    async function send(url, body) {
+      const r = await fetch(url, { method: 'POST', headers: { ...AJAX, 'X-CSRFToken': csrf() }, body });
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok && data.ok, error: data.error || 'عملیات ناموفق بود.' };
+    }
+    const showErr = (form, msg) => {
+      const b = form.querySelector('.fu-error'); b.textContent = msg; b.classList.remove('d-none');
+    };
+
+    // ── جستجوی مراجع (فقط صفحه کارتابل) ──
+    const search = document.getElementById('fuPatientSearch');
+    if (search) {
+      const results = document.getElementById('fuPatientResults');
+      const chosen = document.getElementById('fuPatientChosen');
+      let timer;
+      search.addEventListener('input', function () {
+        clearTimeout(timer);
+        createForm.elements['patient_id'].value = '';
+        chosen.classList.add('d-none');
+        const q = this.value.trim();
+        if (!q) { results.classList.add('d-none'); return; }
+        timer = setTimeout(async () => {
+          try {
+            const r = await fetch(`${root.dataset.patientSearchUrl}?q=${encodeURIComponent(q)}&source=select2`, { headers: AJAX });
+            const data = await r.json();
+            results.innerHTML = '';
+            (data.results || []).forEach(p => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'list-group-item list-group-item-action';
+              b.textContent = `${p.full_name} (${p.case_number || '-'})`;
+              b.addEventListener('click', () => {
+                createForm.elements['patient_id'].value = p.id;
+                search.value = '';
+                chosen.textContent = '✓ ' + b.textContent;
+                chosen.classList.remove('d-none');
+                results.classList.add('d-none');
+              });
+              results.appendChild(b);
+            });
+            results.classList.toggle('d-none', !results.children.length);
+          } catch (e) { results.classList.add('d-none'); }
+        }, 300);
+      });
+    }
+
+    // ── کلیک‌ها ──
+    root.addEventListener('click', async function (e) {
+      const openBtn = e.target.closest('[data-fu-open="create"]');
+      if (openBtn) {
+        resetForm(createForm);
+        if (openBtn.dataset.patientId) createForm.elements['patient_id'].value = openBtn.dataset.patientId;
+        if (search) {
+          search.value = '';
+          document.getElementById('fuPatientChosen').classList.add('d-none');
+        }
+        modal(createEl).show();
+        return;
+      }
+      const el = e.target.closest('[data-fu-action]');
+      if (!el) return;
+      e.preventDefault();
+      const card = el.closest('[data-id]');
+      const id = card && card.dataset.id;
+      const act = el.dataset.fuAction;
+
+      if (act === 'complete') {
+        resetForm(completeForm);
+        completeForm.dataset.id = id;
+        document.getElementById('fuCompleteTitle').textContent = card.dataset.title || '';
+        modal(completeEl).show();
+      } else if (act === 'snooze') {
+        const fd = new FormData(); fd.append('due_in_days', el.dataset.days);
+        const res = await send(actionUrl(id, 'snooze'), fd);
+        res.ok ? onChange() : alert(res.error);
+      } else if (act === 'cancel') {
+        if (!confirm('این پیگیری لغو شود؟')) return;
+        const note = prompt('دلیل لغو (اختیاری):') || '';
+        const fd = new FormData(); fd.append('note', note);
+        const res = await send(actionUrl(id, 'cancel'), fd);
+        res.ok ? onChange() : alert(res.error);
+      }
+    });
+
+    createForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!createForm.elements['patient_id'].value) { showErr(createForm, 'مراجع را انتخاب کنید.'); return; }
+      const res = await send(createForm.action, new FormData(createForm));
+      if (!res.ok) { showErr(createForm, res.error); return; }
+      modal(createEl).hide();
+      onChange();
+    });
+
+    completeForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const res = await send(actionUrl(completeForm.dataset.id, 'complete'), new FormData(completeForm));
+      if (!res.ok) { showErr(completeForm, res.error); return; }
+      modal(completeEl).hide();
+      onChange();
+    });
+  }
+
+  return { init };
+})();
+</script>

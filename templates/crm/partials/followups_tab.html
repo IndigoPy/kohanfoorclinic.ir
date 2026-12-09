@@ -1,0 +1,246 @@
+{% load crm_tags %}
+{# نیازمند context: patient #}
+{% include "crm/partials/_styles.html" %}
+
+<div id="crmRoot"
+     data-timeline-url="{% url 'crm:timeline' patient.id %}"
+     data-add-url="{% url 'crm:add-event' patient.id %}"
+     data-followups-url="{% url 'crm:patient-followups' patient.id %}"
+     data-action-url="{% url 'crm:followup-action' pk=0 action='ACTION' %}">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h4 class="mb-0"><i class="fas fa-calendar-check me-2 text-primary"></i>پیگیری‌ها و خط زمانی پرونده</h4>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-success btn-sm" data-fu-open="create" data-patient-id="{{ patient.id }}"><i class="fas fa-bell me-1"></i> پیگیری جدید</button>
+      <button type="button" class="btn btn-primary btn-sm crm-open" data-type="call_out"><i class="fas fa-phone me-1"></i> ثبت تماس / ارتباط</button>
+      <button type="button" class="btn btn-outline-warning btn-sm crm-open" data-type="note"><i class="fas fa-sticky-note me-1"></i> ثبت یادداشت</button>
+    </div>
+  </div>
+
+  <div class="mb-4">
+    <h6 class="fw-bold mb-2"><i class="fas fa-bell text-warning me-1"></i> پیگیری‌های باز
+      <span class="badge bg-warning text-dark" id="fuOpenCount">۰</span></h6>
+    <div id="fuOpen"></div>
+  </div>
+
+  <h6 class="fw-bold mb-2"><i class="fas fa-stream text-primary me-1"></i> خط زمانی</h6>
+  <div class="d-flex flex-wrap gap-2 mb-4" id="crmChips">
+    <button type="button" class="crm-chip active" data-category="all">همه</button>
+    <button type="button" class="crm-chip" data-category="followup">پیگیری</button>
+    <button type="button" class="crm-chip" data-category="call">تماس و ارتباط</button>
+    <button type="button" class="crm-chip" data-category="sms">پیامک</button>
+    <button type="button" class="crm-chip" data-category="appointment">نوبت</button>
+    <button type="button" class="crm-chip" data-category="file">پرونده</button>
+    <button type="button" class="crm-chip" data-category="clinical">معاینه</button>
+    <button type="button" class="crm-chip" data-category="order">سفارش</button>
+    <button type="button" class="crm-chip" data-category="production">تولید</button>
+    <button type="button" class="crm-chip" data-category="note">یادداشت</button>
+    <button type="button" class="crm-chip" data-category="finance">مالی</button>
+  </div>
+
+  <div class="crm-timeline" id="crmList"></div>
+  <div class="text-center mt-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="crmMore">نمایش موارد قدیمی‌تر</button>
+  </div>
+
+  <!-- مودال ثبت رویداد دستی -->
+  <div class="modal fade" id="crmEventModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <form id="crmEventForm" autocomplete="off">
+          {% csrf_token %}
+          <div class="modal-header">
+            <h5 class="modal-title">ثبت رویداد روی پرونده</h5>
+            <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+          </div>
+          <div class="modal-body">
+            <div id="crmError" class="alert alert-danger py-2 small d-none"></div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold">نوع رویداد</label>
+              <select name="event_type" id="crmType" class="form-select">
+                <optgroup label="تماس و ارتباط">
+                  <option value="call_out">ما با مراجع تماس گرفتیم</option>
+                  <option value="call_no_answer">تماس گرفتیم، پاسخ نداد</option>
+                  <option value="call_in">مراجع با ما تماس گرفت</option>
+                  <option value="contact_in_person">مذاکره حضوری</option>
+                </optgroup>
+                <optgroup label="پیامک">
+                  <option value="sms_out">پیامک ارسال شد</option>
+                  <option value="sms_in">پیامک دریافت شد</option>
+                </optgroup>
+                <optgroup label="سایر">
+                  <option value="note">یادداشت</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="row g-2 mb-3" id="crmWhoRow">
+              <div class="col-6">
+                <label class="form-label small fw-bold">صحبت با</label>
+                <select name="spoke_with" class="form-select">
+                  <option value="">—</option>
+                  <option value="patient">خود مراجع</option>
+                  <option value="parent">والدین / سرپرست</option>
+                  <option value="relative">یکی از نزدیکان</option>
+                  <option value="other">سایر</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold">شماره</label>
+                <input type="text" name="contact_phone" class="form-control" dir="ltr" list="crmPhones" placeholder="09...">
+                <datalist id="crmPhones">
+                  {% if patient.phone %}<option value="{{ patient.phone }}">{% endif %}
+                  {% if patient.alternative_phone %}<option value="{{ patient.alternative_phone }}">{% endif %}
+                </datalist>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-7">
+                <label class="form-label small fw-bold">تاریخ (شمسی) <span class="text-muted fw-normal">خالی = اکنون</span></label>
+                <input type="text" name="occurred_date" class="form-control" dir="ltr" placeholder="1405/04/30">
+              </div>
+              <div class="col-5">
+                <label class="form-label small fw-bold">ساعت</label>
+                <input type="time" name="occurred_time" class="form-control">
+              </div>
+            </div>
+
+            <div>
+              <label class="form-label small fw-bold">توضیحات <span id="crmDescReq" class="text-danger d-none">*</span></label>
+              <textarea name="description" class="form-control" rows="3" maxlength="2000" placeholder="نتیجه تماس، قرار بعدی، نکات مهم..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+            <button type="submit" class="btn btn-primary px-4" id="crmSubmit"><i class="fas fa-check me-1"></i> ثبت</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {% followup_modals patient %}
+</div>
+
+{% include "crm/partials/_followup_js.html" %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const root = document.getElementById('crmRoot');
+  if (!root) return;
+  const list = document.getElementById('crmList');
+  const moreBtn = document.getElementById('crmMore');
+  const modalEl = document.getElementById('crmEventModal');
+  const form = document.getElementById('crmEventForm');
+  const errBox = document.getElementById('crmError');
+  const typeSel = document.getElementById('crmType');
+  const COMM = ['call_in', 'call_out', 'call_no_answer', 'sms_out', 'sms_in', 'contact_in_person'];
+  const state = { category: 'all', page: 1, loading: false, loaded: false };
+  const csrf = () => form.querySelector('[name=csrfmiddlewaretoken]').value;
+  const AJAX = { 'X-Requested-With': 'XMLHttpRequest' };
+  const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+
+  async function load(reset) {
+    if (state.loading) return;
+    state.loading = true;
+    if (reset) {
+      state.page = 1;
+      list.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin"></i></div>';
+    }
+    try {
+      const r = await fetch(`${root.dataset.timelineUrl}?category=${state.category}&page=${state.page}`, { headers: AJAX });
+      if (!r.ok) throw new Error();
+      const data = await r.json();
+      if (reset) list.innerHTML = '';
+      list.insertAdjacentHTML('beforeend', data.html);
+      moreBtn.classList.toggle('d-none', !data.has_next);
+      state.page = data.next_page;
+      state.loaded = true;
+    } catch (e) {
+      list.innerHTML = '<div class="alert alert-danger">خطا در دریافت خط زمانی. صفحه را رفرش کنید.</div>';
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  async function loadFollowups() {
+    try {
+      const r = await fetch(root.dataset.followupsUrl, { headers: AJAX });
+      if (!r.ok) throw new Error();
+      const data = await r.json();
+      document.getElementById('fuOpen').innerHTML = data.html;
+      document.getElementById('fuOpenCount').textContent = toFa(data.count);
+    } catch (e) {
+      document.getElementById('fuOpen').innerHTML = '<div class="alert alert-danger py-2 small">خطا در دریافت پیگیری‌ها.</div>';
+    }
+  }
+
+  function refreshAll() { loadFollowups(); load(true); }
+
+  CrmFU.init(root, refreshAll);
+
+  const tabBtn = document.querySelector('[data-bs-target="#followups"]');
+  if (tabBtn) tabBtn.addEventListener('shown.bs.tab', () => {
+    if (!state.loaded) { loadFollowups(); load(true); }
+  });
+
+  moreBtn.addEventListener('click', () => load(false));
+
+  document.getElementById('crmChips').addEventListener('click', function (e) {
+    const chip = e.target.closest('.crm-chip');
+    if (!chip) return;
+    this.querySelectorAll('.crm-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.category = chip.dataset.category;
+    load(true);
+  });
+
+  function syncType() {
+    document.getElementById('crmWhoRow').classList.toggle('d-none', !COMM.includes(typeSel.value));
+    document.getElementById('crmDescReq').classList.toggle('d-none', typeSel.value !== 'note');
+  }
+  typeSel.addEventListener('change', syncType);
+
+  root.querySelectorAll('.crm-open').forEach(btn => btn.addEventListener('click', function () {
+    form.reset();
+    errBox.classList.add('d-none');
+    typeSel.value = this.dataset.type;
+    syncType();
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }));
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById('crmSubmit');
+    btn.disabled = true;
+    errBox.classList.add('d-none');
+    try {
+      const r = await fetch(root.dataset.addUrl, { method: 'POST', headers: AJAX, body: new FormData(form) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.ok) {
+        errBox.textContent = data.error || 'ثبت ناموفق بود.';
+        errBox.classList.remove('d-none');
+        return;
+      }
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      load(true);
+    } catch (err) {
+      errBox.textContent = 'خطا در ارتباط با سرور.';
+      errBox.classList.remove('d-none');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  list.addEventListener('click', async function (e) {
+    const del = e.target.closest('.crm-del');
+    if (!del) return;
+    if (!confirm('این رویداد حذف شود؟')) return;
+    const r = await fetch(del.dataset.url, { method: 'POST', headers: { ...AJAX, 'X-CSRFToken': csrf() } });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && data.ok) load(true); else alert(data.error || 'حذف ناموفق بود.');
+  });
+});
+</script>

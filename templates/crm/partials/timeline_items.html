@@ -1,0 +1,46 @@
+{% for e in events %}
+{% ifchanged e.jalali_date %}<div class="crm-day"><span>{{ e.jalali_date }}</span></div>{% endifchanged %}
+<div class="crm-event">
+  <div class="crm-dot bg-{{ e.color }}{% if e.color == 'warning' %} text-dark{% endif %}" title="{{ e.type_label }}">
+    <i class="fas {{ e.icon }}"></i>
+  </div>
+  <div class="crm-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <strong>{{ e.title }}</strong>
+        {% if e.title != e.type_label %}<span class="badge bg-light text-dark border ms-1">{{ e.type_label }}</span>{% endif %}
+      </div>
+      <div class="d-flex align-items-center gap-2 text-muted small text-nowrap">
+        <span><i class="far fa-clock me-1"></i>{{ e.jalali_time }}</span>
+        {% if e.can_delete %}
+        <button type="button" class="crm-del" data-url="{% url 'crm:delete-event' e.id %}" title="حذف">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if e.spoke_with or e.contact_phone %}
+    <div class="small text-muted mt-1">
+      {% if e.spoke_with %}<span><i class="fas fa-user me-1"></i>{{ e.get_spoke_with_display }}</span>{% endif %}
+      {% if e.contact_phone %}<span class="ms-3" dir="ltr"><i class="fas fa-mobile-alt me-1"></i>{{ e.contact_phone }}</span>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if e.description %}<div class="crm-desc mt-2">{{ e.description|linebreaksbr }}</div>{% endif %}
+
+    <div class="small text-muted mt-2">
+      {% if e.source == 'manual' %}<span class="badge bg-warning bg-opacity-25 text-dark">ثبت دستی</span>
+      {% elif e.source == 'phone_sync' %}<span class="badge bg-info bg-opacity-25 text-dark">گوشی</span>
+      {% else %}<span class="badge bg-secondary bg-opacity-10 text-secondary">خودکار</span>{% endif %}
+      {% if e.data.resolved %}<span class="badge bg-light text-muted border ms-1">شماره مشترک؛ پرونده دستی تعیین شد</span>{% endif %}
+      {% if e.created_by %}<span class="ms-1">{{ e.created_by.get_full_name|default:e.created_by.username }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="text-center text-muted py-5">
+  <i class="fas fa-stream fa-3x mb-3 opacity-25 d-block"></i>
+  رویدادی برای نمایش وجود ندارد.
+</div>
+{% endfor %}

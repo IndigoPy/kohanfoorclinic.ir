@@ -4,6 +4,7 @@
 {% load persian_date %}
 {% load exam_filters %}
 {% load workshop_tags %}
+{% load crm_tags %}
 {% block title %}جزئیات بیمار - {{ patient.full_name }}{% endblock %}
 
 {% block extra_head %}
@@ -1755,13 +1756,11 @@
 
                     <!-- ۴. لیست پیگیری‌ها (جدید) -->
                     <div class="tab-pane fade" id="followups" role="tabpanel">
-                        <div class="text-center py-5">
-                            <i class="fas fa-calendar-check fa-5x text-muted mb-4"></i>
-                            <h5 class="text-muted">لیست پیگیری‌ها</h5>
-                            <p class="text-muted">این بخش در حال توسعه است و به‌زودی پیگیری‌های تلفنی و ویزیت‌های
-                                بعدی
-                                اینجا نمایش داده خواهد شد.</p>
-                        </div>
+                        {% if user|has_group:"Reception,Examiner" %}
+                            {% include "crm/partials/followups_tab.html" %}
+                        {% else %}
+                            <div class="text-center text-muted py-5">شما به این بخش دسترسی ندارید.</div>
+                        {% endif %}
                     </div>
 
                     <!-- ۵. مدارک (اصلاح‌شده: کد نمونه اضافه شد) -->
@@ -1937,6 +1936,11 @@
             </div>
         </div>
     </div>
+
+    {% if user|has_group:"Reception,Examiner" %}
+        <h6 class="border-bottom pb-2 mb-3 mt-4"><i class="fas fa-stream me-1"></i> تاریخچه رویدادهای مالی</h6>
+        {% finance_events patient %}
+    {% endif %}
 
     <h6 class="border-bottom pb-2 mb-3"><i class="fas fa-list me-1"></i> لیست تمام تراکنش‌های بیمار</h6>
     {% if payments %}
