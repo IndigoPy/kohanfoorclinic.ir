@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from apps.workshop.constants import (
     ITEM_STATUS_AWAITING_SUPPLIER,
+    ITEM_STATUS_CANCELLED,
     ITEM_STATUS_DELIVERED,
     ITEM_STATUS_MANUFACTURING,
     ITEM_STATUS_PENDING,
@@ -12,11 +13,12 @@ from apps.workshop.constants import (
     ITEM_STATUS_READY,
     ITEM_STATUS_READY_FOR_FITTING,
     ITEM_STATUS_RECEIVED_FROM_SUPPLIER,
+    ITEM_STATUS_TRANSITIONS,
     ITEM_STATUS_WORKSHOP_QUEUE,
     SEND_TO_MANUFACTURER,
     SEND_TO_WORKSHOP,
     ITEM_STATUS_FITTING_COMPLETED,
-    ITEM_STATUS_NEEDS_REVISION
+    ITEM_STATUS_NEEDS_REVISION,
 )
 
 
@@ -170,24 +172,41 @@ WORKSHOP_ITEM_ACTIONS = {
 }
 
 
-def get_available_item_actions(item):
+SPECS_GATED_ACTIONS = {
+    'start_manufacturing',
+    'resume_manufacturing',
+    'mark_sent_to_supplier',
+}
 
-    SPECS_GATED_ACTIONS = {'start_manufacturing', 'mark_sent_to_supplier'}
-    actions = WORKSHOP_ITEM_ACTIONS.get(item.status, [])
+# اکشن‌هایی که باید با مودال دلیل اجباری انجام شوند
+REASON_ACTIONS = {'request_revision'}
+
+
+def _disabled_reason(item, action_name):
+    if action_name in SPECS_GATED_ACTIONS and item.specs_status != 'completed':
+        return 'ابتدا مشخصات را تکمیل و تایید کنید'
+    if action_name == 'mark_sent_to_supplier' and not item.supplier_name:
+        return 'ابتدا نام تولیدکننده را در اطلاعات تولیدکننده ثبت کنید'
+    return ''
+
+
+def can_cancel_item(item):
+    """لغو فقط از وضعیت‌هایی که ماشین حالت اجازه می‌دهد."""
+    return ITEM_STATUS_CANCELLED in ITEM_STATUS_TRANSITIONS.get(item.status, set())
+
+
+def get_available_item_actions(item):
     available_actions = []
 
-    for action in actions:
+    for action in WORKSHOP_ITEM_ACTIONS.get(item.status, []):
         if action["route"] is not None and action["route"] != item.send_to:
             continue
 
         available_actions.append({
             **action,
             "url": reverse(f"workshop:{action['name']}", kwargs={"item_id": item.id}),
-            "disabled_reason": (
-                "ابتدا مشخصات را تکمیل و تایید کنید"
-                if action["name"] in SPECS_GATED_ACTIONS and item.specs_status != "completed"
-                else ""
-            ),
+            "disabled_reason": _disabled_reason(item, action["name"]),
+            "requires_reason": action["name"] in REASON_ACTIONS,
         })
 
     return available_actions

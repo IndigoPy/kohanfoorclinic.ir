@@ -15,6 +15,56 @@
 
     {% if not item.spec.has_schema and not item.spec.can_set_route %}
         <div class="no-action-state">برای این محصول مشخصه‌ای تعریف نشده است.</div>
+
+    {% elif not item.spec.can_edit %}
+        <div class="alert alert-secondary small py-2">
+            <i class="fas fa-lock me-1"></i> {{ item.spec.edit_block_reason }}
+        </div>
+
+        <div class="small mb-2">
+            <strong>نحوه ساخت:</strong>
+            {% if item.send_to == 'workshop' %}کارگاه کلینیک{% else %}تولیدکننده{% endif %}
+        </div>
+
+        {% if item.spec.dynamic_fields %}
+        <div class="row g-2 mb-2">
+            {% for f in item.spec.dynamic_fields %}
+            <div class="col-md-4">
+                <span class="text-muted small">{{ f.label }}:</span>
+                <strong>{% if f.type == 'checkbox' %}{% if f.value %}دارد{% else %}ندارد{% endif %}{% else %}{{ f.value|default:"—" }}{% endif %}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if item.spec.different %}
+        <div class="row g-3">
+            <div class="col-md-6 border-end">
+                <div class="fw-bold text-success mb-1">پای راست</div>
+                {% for f in item.spec.right_fields %}
+                <div class="small"><span class="text-muted">{{ f.label }}:</span>
+                    <strong>{% if f.type == 'checkbox' %}{% if f.value %}دارد{% else %}ندارد{% endif %}{% else %}{{ f.value|default:"—" }}{% endif %}</strong></div>
+                {% endfor %}
+            </div>
+            <div class="col-md-6">
+                <div class="fw-bold text-primary mb-1">پای چپ</div>
+                {% for f in item.spec.left_fields %}
+                <div class="small"><span class="text-muted">{{ f.label }}:</span>
+                    <strong>{% if f.type == 'checkbox' %}{% if f.value %}دارد{% else %}ندارد{% endif %}{% else %}{{ f.value|default:"—" }}{% endif %}</strong></div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="row g-2">
+            {% for f in item.spec.same_fields %}
+            <div class="col-md-4">
+                <span class="text-muted small">{{ f.label }}:</span>
+                <strong>{% if f.type == 'checkbox' %}{% if f.value %}دارد{% else %}ندارد{% endif %}{% else %}{{ f.value|default:"—" }}{% endif %}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
     {% else %}
     <form method="post" action="{% url 'workshop:update_item_specs' item.id %}">
         {% csrf_token %}

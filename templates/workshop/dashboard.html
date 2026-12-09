@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load jformat %}
+{% load jformat workshop_tags %}
 
 {% block content %}
 
@@ -473,6 +473,9 @@
                     </div>
 
                     <div class="hero-actions">
+                        <a href="{% url 'workshop:item-queue' %}" class="btn hero-action-btn me-2">
+                            <i class="fas fa-layer-group me-1"></i> صف اقلام
+                        </a>
                         <a href="{% url 'workshop:measurement-list' %}" class="btn hero-action-btn me-2">
                             <i class="fas fa-ruler-combined me-1"></i>
                             صف اندازه‌گیری
@@ -565,48 +568,33 @@
                 </a>
             </div>
             <div class="col-xl-3 col-md-6">
-                <a href="{% url 'workshop:order-list' %}?status=ready"
-                   class="stat-card-link">
-                    <div class="stat-card success h-100">
+                <a href="{% url 'workshop:order-list' %}?quick=overdue" class="stat-card-link">
+                    <div class="stat-card danger h-100">
                         <div class="card-body p-4">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
                                     <div class="stat-label mb-2">دیرکرددار</div>
-                                    <div class="stat-value text-success">
-                                        {{ stats.overdue }}
-                                    </div>
-                                    <div class="stat-hint mt-2">
-                                       «سفارش‌های دیرکرددار»
-                                    </div>
+                                    <div class="stat-value text-danger">{{ stats.overdue }}</div>
+                                    <div class="stat-hint mt-2">اقلامی که از موعد تحویل گذشته‌اند</div>
                                 </div>
-
-                                <div class="stat-icon success">
-                                    <i class="fas fa-box-open"></i>
-                                </div>
+                                <div class="stat-icon danger"><i class="fas fa-hourglass-end"></i></div>
                             </div>
                         </div>
                     </div>
                 </a>
             </div>
+
             <div class="col-xl-3 col-md-6">
-                <a href="{% url 'workshop:order-list' %}?status=ready"
-                   class="stat-card-link">
-                    <div class="stat-card success h-100">
+                <a href="{% url 'workshop:order-list' %}?quick=awaiting_supplier" class="stat-card-link">
+                    <div class="stat-card primary h-100">
                         <div class="card-body p-4">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
-                                    <div class="stat-label mb-2">آماده تحویل</div>
-                                    <div class="stat-value text-success">
-                                        {{ stats.awaiting_supplier }}
-                                    </div>
-                                    <div class="stat-hint mt-2">
-                                       «منتظر تأمین‌کننده»
-                                    </div>
+                                    <div class="stat-label mb-2">منتظر تأمین‌کننده</div>
+                                    <div class="stat-value text-primary">{{ stats.awaiting_supplier }}</div>
+                                    <div class="stat-hint mt-2">سفارش‌هایی که قلمی از آن‌ها نزد تولیدکننده است</div>
                                 </div>
-
-                                <div class="stat-icon success">
-                                    <i class="fas fa-box-open"></i>
-                                </div>
+                                <div class="stat-icon primary"><i class="fas fa-industry"></i></div>
                             </div>
                         </div>
                     </div>
@@ -639,7 +627,31 @@
             </div>
 
         </div>
-
+        <!-- Item stages -->
+        <div class="orders-card mb-4">
+            <div class="orders-card-header">
+                <h5 class="orders-card-title">
+                    <i class="fas fa-layer-group me-2 text-primary"></i> اقلام در جریان، به تفکیک مرحله
+                </h5>
+                <div class="orders-card-subtitle">برای دیدن اقلام هر مرحله روی آن کلیک کنید</div>
+            </div>
+            <div class="p-3">
+                <div class="row g-3">
+                    {% for tab in stage_tabs %}
+                    <div class="col-6 col-md-4 col-xl-2">
+                        <a href="{% url 'workshop:item-queue' %}?stage={{ tab.key }}"
+                        class="stat-card-link text-center">
+                            <div class="p-3 border rounded-4 h-100">
+                                <div class="stat-icon primary mx-auto mb-2"><i class="{{ tab.icon }}"></i></div>
+                                <div class="stat-value">{{ tab.count }}</div>
+                                <div class="stat-label mt-1">{{ tab.label }}</div>
+                            </div>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
         <!-- Latest Orders -->
         <div class="orders-card">
             <div class="orders-card-header">
@@ -737,30 +749,13 @@
                                         عادی
                                     </span>
                                 {% endif %}
+                                {% if order.delivery_badge %}
+                                    <span class="badge {{ order.delivery_badge.css_class }} ms-1">{{ order.delivery_badge.label }}</span>
+                                {% endif %}
                             </td>
 
                             <td data-label="وضعیت">
-                                {% if order.status == 'ready' %}
-                                    <span class="status-badge status-ready">
-                                        <i class="fas fa-check-circle"></i>
-                                        {{ order.get_status_display }}
-                                    </span>
-                                {% elif order.status == 'manufacturing' %}
-                                    <span class="status-badge status-manufacturing">
-                                        <i class="fas fa-tools"></i>
-                                        {{ order.get_status_display }}
-                                    </span>
-                                {% elif order.status == 'confirmed' %}
-                                    <span class="status-badge status-confirmed">
-                                        <i class="fas fa-clipboard-check"></i>
-                                        {{ order.get_status_display }}
-                                    </span>
-                                {% else %}
-                                    <span class="status-badge status-default">
-                                        <i class="fas fa-info-circle"></i>
-                                        {{ order.get_status_display }}
-                                    </span>
-                                {% endif %}
+                                {{ order.status|order_status_badge }}
                             </td>
 
                             <td data-label="عملیات" class="text-center">

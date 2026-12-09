@@ -331,6 +331,32 @@
     </div>
 </div>
 
+        <div class="col-lg-4">
+            <div class="card h-100 shadow-sm status-indicator-green">
+                <div class="card-header bg-success bg-opacity-10 text-success border-0 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="fas fa-box-open me-2"></i>آماده تحویل
+                    </h6>
+                    <span class="badge bg-success rounded-pill px-3">{{ ready_patients_total }}</span>
+                </div>
+                <div class="card-body p-0">
+                    {% for p in ready_patients %}
+                    <a href="{% url 'reception:patient-detail' p.id %}" class="text-decoration-none text-body">
+                        <div class="d-flex justify-content-between align-items-center p-3 border-bottom hover-bg">
+                            <div>
+                                <strong class="d-block">{{ p.full_name }}</strong>
+                                <small class="text-muted">{{ p.case_number }}</small>
+                            </div>
+                            <span class="badge bg-success bg-opacity-25 text-success">{{ p.ready_count }} قلم</span>
+                        </div>
+                    </a>
+                    {% empty %}
+                    <p class="text-center text-muted py-4 mb-0"><small>قلم آماده‌ای برای تحویل نیست</small></p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Live Search -->
     <div class="search-card mb-4">

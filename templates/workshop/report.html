@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load jformat %}
+{% block title %}گزارش کارگاه{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-chart-bar text-primary me-2"></i>گزارش عملکرد کارگاه</h3>
+      <div class="text-muted small">تحویل‌ها، زمان چرخه، لغوها و عملکرد تولیدکنندگان</div>
+    </div>
+    <a href="{% url 'workshop:dashboard' %}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-right me-1"></i> داشبورد کارگاه
+    </a>
+  </div>
+
+  <form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1" for="from">از تاریخ</label>
+        <input type="text" id="from" name="from" class="form-control" dir="ltr" value="{{ from_jalali }}" placeholder="1405/04/01">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1" for="to">تا تاریخ</label>
+        <input type="text" id="to" name="to" class="form-control" dir="ltr" value="{{ to_jalali }}" placeholder="1405/04/30">
+      </div>
+      <div class="col-12 col-md-3">
+        <button class="btn btn-primary w-100"><i class="fas fa-check me-1"></i> نمایش گزارش</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+      <div class="text-muted small">قلم تحویل‌شده</div><div class="fs-3 fw-bold text-success">{{ delivered_count }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+      <div class="text-muted small">میانگین زمان چرخه (روز)</div><div class="fs-3 fw-bold">{{ avg_lead_days|default:"—" }}</div>
+      {% if max_lead_days is not None %}<div class="small text-muted">بیشترین: {{ max_lead_days }} روز</div>{% endif %}</div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+      <div class="text-muted small">کارگاه / تولیدکننده</div><div class="fs-3 fw-bold">{{ workshop_count }} / {{ manufacturer_count }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+      <div class="text-muted small">قلم لغوشده</div><div class="fs-3 fw-bold text-danger">{{ cancelled_count }}</div></div></div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-header bg-white fw-bold">پرتحویل‌ترین خدمات</div>
+        <ul class="list-group list-group-flush">
+          {% for name, count in by_service %}
+          <li class="list-group-item d-flex justify-content-between"><span>{{ name }}</span><strong>{{ count }}</strong></li>
+          {% empty %}<li class="list-group-item text-muted">داده‌ای در این بازه نیست.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-header bg-white fw-bold">عملکرد تولیدکنندگان (دریافت‌شده در بازه)</div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>تولیدکننده</th><th>تعداد</th><th>با تاخیر</th><th>میانگین تاخیر (روز)</th></tr></thead>
+            <tbody>
+              {% for s in suppliers %}
+              <tr><td>{{ s.name }}</td><td>{{ s.count }}</td>
+                  <td>{% if s.late %}<span class="text-danger fw-bold">{{ s.late }}</span>{% else %}0{% endif %}</td>
+                  <td>{{ s.avg_late }}</td></tr>
+              {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">دریافتی در این بازه نیست.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white fw-bold">اقلام لغوشده (۳۰ مورد آخر)</div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>بیمار</th><th>قلم</th><th>دلیل</th><th>لغوکننده</th><th>زمان</th></tr></thead>
+            <tbody>
+              {% for i in cancelled %}
+              <tr>
+                <td>{{ i.order.patient.full_name }}</td>
+                <td>{{ i.service.name }}</td>
+                <td class="small">{{ i.cancel_reason|truncatechars:80 }}</td>
+                <td>{{ i.cancelled_by.get_full_name|default:i.cancelled_by.username|default:"—" }}</td>
+                <td class="small">{{ i.cancelled_at|jformat:"%Y/%m/%d" }}</td>
+              </tr>
+              {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">لغوی در این بازه ثبت نشده است.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

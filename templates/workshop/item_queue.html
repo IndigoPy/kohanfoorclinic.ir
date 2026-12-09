@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+{% load jformat workshop_tags %}
+{% block title %}صف اقلام کارگاه{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-layer-group text-primary me-2"></i>صف اقلام کارگاه</h3>
+      <div class="text-muted small">مدیریت قلم‌به‌قلم کارها بر اساس مرحله</div>
+    </div>
+    <a href="{% url 'workshop:dashboard' %}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-right me-1"></i> داشبورد کارگاه
+    </a>
+  </div>
+
+  <div class="card shadow-sm border-0 rounded-4">
+    <div class="card-body">
+
+      <ul class="nav nav-pills flex-wrap gap-1 mb-3">
+        {% for tab in stage_tabs %}
+        <li class="nav-item">
+          <a class="nav-link {% if tab.key == stage %}active{% endif %}" href="?stage={{ tab.key }}">
+            <i class="{{ tab.icon }} me-1"></i> {{ tab.label }}
+            <span class="badge bg-light text-dark ms-1">{{ tab.count }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <form method="get" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="stage" value="{{ stage }}">
+        <div class="col-lg-4">
+          <label class="form-label small mb-1" for="q">جستجو</label>
+          <input type="search" id="q" name="q" value="{{ search }}" class="form-control"
+                 placeholder="نام، پرونده، تلفن، خدمت، شماره سفارش، تولیدکننده...">
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small mb-1" for="priority">اولویت</label>
+          <select id="priority" name="priority" class="form-select">
+            <option value="">همه</option>
+            <option value="normal" {% if selected_priority == 'normal' %}selected{% endif %}>عادی</option>
+            <option value="fast" {% if selected_priority == 'fast' %}selected{% endif %}>فوری</option>
+            <option value="urgent" {% if selected_priority == 'urgent' %}selected{% endif %}>اورژانسی</option>
+          </select>
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label small mb-1" for="send_to">نحوه ساخت</label>
+          <select id="send_to" name="send_to" class="form-select">
+            <option value="">همه</option>
+            <option value="workshop" {% if selected_send_to == 'workshop' %}selected{% endif %}>کارگاه</option>
+            <option value="manufacturer" {% if selected_send_to == 'manufacturer' %}selected{% endif %}>تولیدکننده</option>
+          </select>
+        </div>
+        <div class="col-6 col-lg-2">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="overdue" value="1" id="overdue"
+                   {% if overdue %}checked{% endif %}>
+            <label class="form-check-label" for="overdue">فقط دیرکرددار</label>
+          </div>
+        </div>
+        <div class="col-6 col-lg-2 d-flex gap-2">
+          <button class="btn btn-primary flex-fill"><i class="fas fa-search me-1"></i> اعمال</button>
+          <a href="?stage={{ stage }}" class="btn btn-light border" title="حذف فیلترها"><i class="fas fa-times"></i></a>
+        </div>
+      </form>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>بیمار</th>
+              <th>قلم</th>
+              <th>اولویت / موعد</th>
+              <th>وضعیت</th>
+              {% if stage == 'supplier' %}<th>تولیدکننده</th>{% endif %}
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ item.order.patient.full_name }}</div>
+                <small class="text-muted">پرونده: {{ item.order.patient.case_number }}</small>
+              </td>
+              <td>
+                <div class="fw-semibold">{{ item.service.name }}</div>
+                <small class="text-muted">
+                  سفارش #{{ item.order_id }} • تعداد: {{ item.quantity }}
+                  • {% if item.send_to == 'manufacturer' %}تولیدکننده{% else %}کارگاه{% endif %}
+                </small>
+                {% if item.designs.all %}
+                <div class="mt-1">
+                  {% for d in item.designs.all %}
+                    <span class="badge bg-info text-dark">{{ d.design.name }}{% if d.side %} ({{ d.get_side_display }}){% endif %}</span>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </td>
+              <td>
+                {% if item.priority == 'urgent' %}<span class="ws-badge ws-badge-danger ws-badge-sm">اورژانسی</span>
+                {% elif item.priority == 'fast' %}<span class="ws-badge ws-badge-warning ws-badge-sm">فوری</span>
+                {% else %}<span class="ws-badge ws-badge-secondary ws-badge-sm">عادی</span>{% endif %}
+                {% if item.delivery_badge %}
+                  <div class="mt-1"><span class="badge {{ item.delivery_badge.css_class }}">{{ item.delivery_badge.label }}</span></div>
+                {% endif %}
+              </td>
+              <td>
+                {{ item.status|item_status_badge:"sm" }}
+                {% if item.specs_status != 'completed' %}
+                  <div class="small text-warning mt-1"><i class="fas fa-ruler-combined"></i> مشخصات تایید نشده</div>
+                {% endif %}
+              </td>
+              {% if stage == 'supplier' %}
+              <td class="small">
+                <div>{{ item.supplier_name|default:"— ثبت نشده —" }}</div>
+                {% if item.supplier_expected_date %}
+                  <div class="text-muted">موعد: {{ item.supplier_expected_date|jformat:"%Y/%m/%d" }}</div>
+                {% endif %}
+                {% if item.supplier_delay_days %}
+                  <span class="ws-badge ws-badge-danger ws-badge-sm">{{ item.supplier_delay_days }} روز تاخیر</span>
+                {% endif %}
+              </td>
+              {% endif %}
+              <td style="min-width: 220px;">
+                {% include "workshop/partials/_item_actions.html" %}
+                <a href="{% url 'workshop:order-detail' item.order_id %}"
+                   class="btn btn-sm btn-link px-0 mt-1">
+                  <i class="fas fa-eye me-1"></i> جزئیات سفارش
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="{% if stage == 'supplier' %}6{% else %}5{% endif %}" class="text-center text-muted py-5">
+                <i class="fas fa-inbox fa-2x d-block mb-2 opacity-50"></i>
+                قلمی در این مرحله وجود ندارد.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if items.has_other_pages %}
+      <nav class="mt-4">
+        <ul class="pagination justify-content-center mb-0">
+          {% if items.has_previous %}
+            <li class="page-item"><a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ items.previous_page_number }}">قبلی</a></li>
+          {% endif %}
+          <li class="page-item active"><span class="page-link">{{ items.number }} از {{ items.paginator.num_pages }}</span></li>
+          {% if items.has_next %}
+            <li class="page-item"><a class="page-link" href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ items.next_page_number }}">بعدی</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% include "workshop/partials/_reason_modal.html" %}
+{% endblock %}

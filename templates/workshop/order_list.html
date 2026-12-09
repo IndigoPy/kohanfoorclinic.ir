@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load jformat %}
+{% load workshop_tags %}
 {% block title %}لیست سفارشات ارسال شده به کار گاه{% endblock %}
 {% block content %}
 
@@ -887,46 +888,11 @@
                                     <div class="products-list">
                                         {% for item in order.workshop_items %}
                                             <div class="product-mini-card">
-                                                <span class="product-mini-name">
-                                                    {{ item.service }}
-                                                </span>
-
-                                                {% if item.status == 'ready' %}
-                                                    <span class="item-status-badge item-status-ready">
-                                                        <i class="fas fa-check-circle"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% elif item.status == 'manufacturing' %}
-                                                    <span class="item-status-badge item-status-manufacturing">
-                                                        <i class="fas fa-tools"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% elif item.status == 'confirmed' %}
-                                                    <span class="item-status-badge item-status-confirmed">
-                                                        <i class="fas fa-clipboard-check"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% elif item.status == 'delivered' %}
-                                                    <span class="item-status-badge item-status-delivered">
-                                                        <i class="fas fa-box-open"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% elif item.status == 'cancelled' %}
-                                                    <span class="item-status-badge item-status-cancelled">
-                                                        <i class="fas fa-times-circle"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% else %}
-                                                    <span class="item-status-badge item-status-default">
-                                                        <i class="fas fa-info-circle"></i>
-                                                        {{ item.get_status_display }}
-                                                    </span>
-                                                {% endif %}
+                                                <span class="product-mini-name">{{ item.service }}</span>
+                                                {{ item.status|item_status_badge:"sm" }}
                                             </div>
                                         {% empty %}
-                                            <span class="text-muted small">
-                                                محصولی ثبت نشده است
-                                            </span>
+                                            <span class="text-muted small">محصولی ثبت نشده است</span>
                                         {% endfor %}
                                     </div>
                                 </td>
@@ -959,39 +925,7 @@
 
 
                                 <!-- Status -->
-                                <td>
-                                    {% if order.status == 'ready' %}
-                                        <span class="ws-status ws-status-ready">
-                                            <i class="fas fa-check-circle"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% elif order.status == 'manufacturing' %}
-                                        <span class="ws-status ws-status-manufacturing">
-                                            <i class="fas fa-tools"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% elif order.status == 'confirmed' %}
-                                        <span class="ws-status ws-status-confirmed">
-                                            <i class="fas fa-clipboard-check"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% elif order.status == 'delivered' %}
-                                        <span class="ws-status ws-status-delivered">
-                                            <i class="fas fa-box-open"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% elif order.status == 'cancelled' %}
-                                        <span class="ws-status ws-status-cancelled">
-                                            <i class="fas fa-times-circle"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% else %}
-                                        <span class="ws-status ws-status-default">
-                                            <i class="fas fa-info-circle"></i>
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    {% endif %}
-                                </td>
+                                <td>{{ order.status|order_status_badge }}</td>
 
 
                                 <!-- Date -->
@@ -1056,35 +990,27 @@
                 <div class="ws-pagination-footer">
                     <nav>
                         <ul class="pagination justify-content-center mb-0 ws-pagination">
-
                             {% if orders.has_previous %}
                                 <li class="page-item">
                                     <a class="page-link"
-                                       href="?{{ query_string }}&page={{ orders.previous_page_number }}">
-                                        <i class="fas fa-chevron-right me-1"></i>
-                                        قبلی
+                                    href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ orders.previous_page_number }}">
+                                        <i class="fas fa-chevron-right me-1"></i> قبلی
                                     </a>
                                 </li>
                             {% endif %}
 
                             <li class="page-item active">
-                                <span class="page-link">
-                                    {{ orders.number }}
-                                    از
-                                    {{ orders.paginator.num_pages }}
-                                </span>
+                                <span class="page-link">{{ orders.number }} از {{ orders.paginator.num_pages }}</span>
                             </li>
 
                             {% if orders.has_next %}
                                 <li class="page-item">
                                     <a class="page-link"
-                                       href=href="?{{ query_string }}&page={{ orders.next_page_number }}">
-                                        بعدی
-                                        <i class="fas fa-chevron-left ms-1"></i>
+                                    href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ orders.next_page_number }}">
+                                        بعدی <i class="fas fa-chevron-left ms-1"></i>
                                     </a>
                                 </li>
                             {% endif %}
-
                         </ul>
                     </nav>
                 </div>

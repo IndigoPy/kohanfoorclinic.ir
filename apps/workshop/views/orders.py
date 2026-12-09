@@ -9,8 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from apps.core.decorators import group_required
 from apps.reception.models import Order, OrderItem
 from apps.workshop.selectors.orders import workshop_orders_queryset
-from apps.workshop.selectors.actions import get_available_item_actions
-
+from apps.workshop.selectors.actions import can_cancel_item, get_available_item_actions
 from django.utils import timezone
 from apps.workshop.constants import (
     ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
@@ -18,9 +17,11 @@ from apps.workshop.constants import (
     ITEM_STATUS_READY,
     RELEASED_ITEM_STATUSES,
     TERMINAL_ITEM_STATUSES,
+    SEND_TO_MANUFACTURER,
+    SUPPLIER_INFO_EDITABLE_STATUSES,
 )
 from apps.workshop.services.specs import get_spec_context
-from apps.reception.utils import normalize_digits
+from apps.reception.utils import normalize_digits, to_persian_date_str
 from apps.workshop.selectors.orders import workshop_orders_queryset, apply_quick_filter
 ACTIVE_ITEM_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
 
@@ -96,6 +97,12 @@ def workshop_order_detail(request, order_id):
     for item in order.workshop_items:
         item.available_actions = get_available_item_actions(item)
         item.spec = get_spec_context(item)
+        item.can_cancel = can_cancel_item(item)
+        item.supplier_editable = (
+            item.send_to == SEND_TO_MANUFACTURER
+            and item.status in SUPPLIER_INFO_EDITABLE_STATUSES
+        )
+        item.supplier_expected_jalali = to_persian_date_str(item.supplier_expected_date)
             
     patient_orders_count = Order.objects.filter(
         patient=order.patient

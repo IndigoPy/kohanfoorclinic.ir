@@ -18,4 +18,7 @@ urlpatterns = [
     # اپ‌های مختلف
     # path('reception/', include('apps.reception.urls')),
     # path('workshop/', include('WorkShop.urls')),
+    
+    path('notifications/<int:pk>/open/', views.notification_open, name='notification-open'),
+    path('notifications/read-all/', views.notifications_read_all, name='notifications-read-all'),
 ]

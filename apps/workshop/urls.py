@@ -1,8 +1,9 @@
 from django.urls import path
 
 from . import views
-from .views import actions, notes
-from .views import actions, notes, specs, measurements
+from .views import (
+    actions, item_queue, job_sheet, measurements, notes, reports, specs, supplier,
+)
 
 
 app_name = 'workshop'
@@ -24,23 +25,19 @@ urlpatterns = [
         views.workshop_order_detail,
         name='order-detail',
     ),
-    path(
-        'items/<int:item_id>/status/',
-        views.update_item_status,
-        name='update-item-status',
-    ),
+
     path(
         'orders/<int:order_id>/notes/',
         views.update_workshop_notes,
         name='update-workshop-notes',
     ),
-    
+
     # Workflow
-        path(
+    path(
         "items/<int:item_id>/send-to-workshop/",
         actions.send_to_workshop_queue,
         name="send_to_workshop_queue",
-    ),  
+    ),
     path(
         "orders/<int:order_id>/send-to-workshop/",
         actions.send_order_to_workshop_queue,
@@ -50,7 +47,7 @@ urlpatterns = [
         "orders/<int:order_id>/send-to-supplier/",
         actions.send_order_to_supplier_registration,
         name="send_order_to_supplier_registration",
-    ),     
+    ),
     path(
         "items/<int:item_id>/start-manufacturing/",
         actions.start_manufacturing,
@@ -96,22 +93,36 @@ urlpatterns = [
         actions.deliver_item,
         name="deliver_item",
     ),
-        path(
+    path(
         "items/<int:item_id>/resume-manufacturing/",
         actions.resume_manufacturing,
         name="resume_manufacturing",
     ),
-    path("items/<int:item_id>/specs/", specs.update_item_specs, name="update_item_specs"),
+    path("items/<int:item_id>/specs/",
+         specs.update_item_specs, name="update_item_specs"),
+    path("items/<int:item_id>/supplier/",
+         supplier.update_item_supplier, name="update_item_supplier"),
+    path("items/<int:item_id>/cancel/", actions.cancel_item, name="cancel_item"),
+    path("items/<int:item_id>/job-sheet/",
+         job_sheet.item_job_sheet, name="item_job_sheet"),
     # actions
     path(
-    "items/<int:item_id>/notes/",
-    notes.update_item_notes,
-    name="update_item_notes",
-),
+        "items/<int:item_id>/notes/",
+        notes.update_item_notes,
+        name="update_item_notes",
+    ),
     path('measurements/', measurements.measurement_list, name='measurement-list'),
-    path('measurements/<int:order_id>/', measurements.measurement_detail, name='measurement-detail'),
-    path('measurements/<int:order_id>/return/', measurements.return_measurement_view, name='measurement-return'),
-    path("orders/<int:order_id>/bulk-send-to-qc/", actions.bulk_send_to_qc, name="bulk_send_to_qc"),
-    path("items/<int:item_id>/fitting-completed/", actions.mark_fitting_completed, name="mark_fitting_completed"),
-    path("items/<int:item_id>/request-revision/", actions.request_revision, name="request_revision"),
+    path('measurements/<int:order_id>/',
+         measurements.measurement_detail, name='measurement-detail'),
+    path('measurements/<int:order_id>/return/',
+         measurements.return_measurement_view, name='measurement-return'),
+    path('items/', item_queue.workshop_item_queue, name='item-queue'),
+    path("orders/<int:order_id>/bulk-send-to-qc/",
+         actions.bulk_send_to_qc, name="bulk_send_to_qc"),
+    path("items/<int:item_id>/fitting-completed/",
+         actions.mark_fitting_completed, name="mark_fitting_completed"),
+    path("items/<int:item_id>/request-revision/",
+         actions.request_revision, name="request_revision"),
+    
+    path('report/', reports.workshop_report, name='report'),
 ]

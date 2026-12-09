@@ -369,6 +369,9 @@ class OrderItem(TimeStampedModel):
     status = models.CharField(max_length=40, choices=ITEM_STATUS_CHOICES, default='pending')
     notes = models.TextField(blank=True)
 
+    workshop_notes = models.TextField(
+        blank=True, default='', verbose_name="یادداشت کارگاه")
+    
     SPECS_STATUS_CHOICES = (
         ("pending", "در انتظار تکمیل مشخصات"),
         ("completed", "مشخصات تکمیل شد"),

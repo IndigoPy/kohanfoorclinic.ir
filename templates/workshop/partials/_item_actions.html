@@ -1,0 +1,38 @@
+<div class="d-flex flex-wrap gap-1">
+    {% for action in item.available_actions %}
+        {% if action.requires_reason %}
+            <button type="button" class="btn btn-sm {{ action.class }}"
+                    data-bs-toggle="modal" data-bs-target="#reasonModal"
+                    data-action-url="{{ action.url }}"
+                    data-title="{{ action.label }} — {{ item.service }}"
+                    data-submit-label="{{ action.label }}">
+                <i class="{{ action.icon }} me-1"></i>{{ action.label }}
+            </button>
+        {% else %}
+            <form method="post" action="{{ action.url }}" class="m-0"
+                  {% if action.confirm %}onsubmit="return confirm('{{ action.confirm }}');"{% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <input type="hidden" name="description" value="{{ action.label }}">
+                <button type="submit" class="btn btn-sm {{ action.class }}"
+                        {% if action.disabled_reason %}disabled title="{{ action.disabled_reason }}"{% endif %}>
+                    <i class="{{ action.icon }} me-1"></i>{{ action.label }}
+                </button>
+            </form>
+        {% endif %}
+    {% endfor %}
+
+    {% if item.can_cancel %}
+        <button type="button" class="btn btn-sm btn-outline-danger"
+                data-bs-toggle="modal" data-bs-target="#reasonModal"
+                data-action-url="{% url 'workshop:cancel_item' item.id %}"
+                data-title="لغو قلم «{{ item.service }}»"
+                data-submit-label="لغو قلم" data-danger="1" title="لغو قلم">
+            <i class="fas fa-ban"></i>
+        </button>
+    {% endif %}
+    <a href="{% url 'workshop:item_job_sheet' item.id %}" target="_blank"
+       class="btn btn-sm btn-outline-secondary" title="برگه ساخت">
+        <i class="fas fa-print"></i>
+    </a>
+</div>

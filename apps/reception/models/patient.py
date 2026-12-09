@@ -190,10 +190,16 @@ class Notification(TimeStampedModel):
 
     title = models.CharField(max_length=200)
     message = models.TextField()
+    url = models.CharField(max_length=500, blank=True, default='')
 
     is_read = models.BooleanField(default=False)
 
     user_id = models.IntegerField()
+
+    class Meta:
+        indexes = [
+            Index(fields=['user_id', 'is_read']),
+        ]
 
     def __str__(self):
         return self.title

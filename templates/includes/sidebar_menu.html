@@ -20,13 +20,34 @@
         </a>
         {% endif %}
 
-        {% if user|has_group:"Workshop" %}
-        <a href="{% url 'workshop:dashboard' %}" class="nav-link-custom {% if request.resolver_match.namespace == 'workshop' %}active{% endif %}">
+                {% if user|has_group:"Workshop" %}
+        <a href="{% url 'workshop:dashboard' %}"
+           class="nav-link-custom {% if request.resolver_match.namespace == 'workshop' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
             <i class="fas fa-tools"></i>
             <span>کارگاه تولید</span>
         </a>
+        <a href="{% url 'workshop:measurement-list' %}"
+           class="nav-link-custom {% if request.resolver_match.url_name == 'measurement-list' or request.resolver_match.url_name == 'measurement-detail' %}active{% endif %}">
+            <i class="fas fa-ruler-combined"></i>
+            <span>صف اندازه‌گیری</span>
+        </a>
+        <a href="{% url 'workshop:item-queue' %}"
+           class="nav-link-custom {% if request.resolver_match.url_name == 'item-queue' %}active{% endif %}">
+            <i class="fas fa-layer-group"></i>
+            <span>صف اقلام</span>
+        </a>
+        <a href="{% url 'workshop:order-list' %}"
+           class="nav-link-custom {% if request.resolver_match.url_name == 'order-list' or request.resolver_match.url_name == 'order-detail' %}active{% endif %}">
+            <i class="fas fa-boxes"></i>
+            <span>سفارش‌های کارگاه</span>
+        </a>
+                <a href="{% url 'workshop:report' %}"
+           class="nav-link-custom {% if request.resolver_match.url_name == 'report' %}active{% endif %}">
+            <i class="fas fa-chart-bar"></i>
+            <span>گزارش کارگاه</span>
+        </a>
         {% endif %}
-
+        
         <a href="#" class="nav-link-custom">
             <i class="fas fa-chart-bar"></i>
             <span>گزارشات و آمار</span>

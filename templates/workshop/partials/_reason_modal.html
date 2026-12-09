@@ -1,0 +1,47 @@
+<div class="modal fade" id="reasonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="" class="modal-content border-0 shadow">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="modal-header">
+                <h5 class="modal-title fs-6 fw-bold" data-role="title"></h5>
+                <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="reason-text">دلیل (الزامی)</label>
+                <textarea name="description" id="reason-text" class="form-control" rows="3"
+                          maxlength="500" required
+                          placeholder="دلیل را با جزئیات بنویسید..."></textarea>
+                <div class="form-check mt-3 d-none" data-role="confirm-box">
+                    <input class="form-check-input" type="checkbox" id="reason-confirm">
+                    <label class="form-check-label small text-danger" for="reason-confirm">
+                        مطمئنم؛ لغو قلم برگشت‌پذیر نیست و مبلغ سفارش تغییر می‌کند.
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
+                <button type="submit" class="btn btn-primary" data-role="submit">ثبت</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.getElementById('reasonModal').addEventListener('show.bs.modal', function (e) {
+    const btn = e.relatedTarget;
+    if (!btn) return;
+    const danger = btn.dataset.danger === '1';
+    this.querySelector('form').action = btn.dataset.actionUrl;
+    this.querySelector('[data-role=title]').textContent = btn.dataset.title || '';
+    const submit = this.querySelector('[data-role=submit]');
+    submit.textContent = btn.dataset.submitLabel || 'ثبت';
+    submit.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+    const box = this.querySelector('[data-role=confirm-box]');
+    const check = box.querySelector('input');
+    box.classList.toggle('d-none', !danger);
+    check.required = danger;
+    check.checked = false;
+    this.querySelector('textarea').value = '';
+});
+</script>

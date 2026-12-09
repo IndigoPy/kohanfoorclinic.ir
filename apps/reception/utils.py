@@ -80,3 +80,11 @@ def to_persian_date_str(value):
         value = timezone.localtime(value)
     j = jdatetime.date.fromgregorian(date=value.date() if hasattr(value, 'date') else value)
     return f"{j.year}/{j.month:02d}/{j.day:02d}"
+
+def parse_jalali_date(raw):
+    """'۱۴۰۵/۰۴/۳۰' → datetime.date میلادی؛ اگر نامعتبر بود None."""
+    try:
+        y, m, d = map(int, normalize_digits(raw).strip().replace('-', '/').split('/'))
+        return jdatetime.date(y, m, d).togregorian()
+    except (ValueError, TypeError, AttributeError):
+        return None

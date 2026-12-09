@@ -7,7 +7,9 @@ from django.utils import timezone
 from apps.reception.models import Design, Order, OrderItem, OrderItemDesign, Services
 from apps.workshop.models import WorkshopStatusLog
 from apps.workshop.services.logging import create_workshop_log
+from django.urls import reverse
 
+from apps.core.notifications import notify_groups
 
 def service_needs_specs(service):
     return service.measurements.exists() or service.dynamic_fields.exists()
@@ -34,7 +36,13 @@ def _mark_requested(order, user, description):
         action=WorkshopStatusLog.ACTION_MEASUREMENT_REQUEST,
         description=description,
     )
-
+    notify_groups(
+        ('Workshop',),
+        title='درخواست اندازه‌گیری جدید',
+        message=f'پرونده «{order.patient.full_name}» برای اندازه‌گیری به کارگاه ارسال شد.',
+        url=reverse('workshop:measurement-detail', args=[order.id]),
+        exclude_user=user,
+    )
 
 @transaction.atomic
 def request_measurement(*, exam, user):
@@ -130,6 +138,13 @@ def sync_measurement_status(order, user=None):
         action=WorkshopStatusLog.ACTION_MEASUREMENT_COMPLETE,
         description='اندازه‌گیری تکمیل و پرونده به پذیرش بازگشت.',
     )
+    notify_groups(
+        ('Reception',),
+        title='اندازه‌گیری تکمیل شد',
+        message=f'اندازه‌گیری پرونده «{order.patient.full_name}» تکمیل شد؛ آماده قیمت‌گذاری و ثبت سفارش است.',
+        url=reverse('reception:patient-detail', args=[order.patient_id]),
+        exclude_user=user,
+    )
     return True
 
 
@@ -151,5 +166,12 @@ def return_measurement(*, order, user, note):
         order=order, created_by=user,
         action=WorkshopStatusLog.ACTION_MEASUREMENT_RETURN,
         description=note,
+    )
+    notify_groups(
+        ('Reception',),
+        title='پرونده از کارگاه برگشت خورد',
+        message=f'پرونده «{order.patient.full_name}» بدون اندازه‌گیری برگشت: {note[:150]}',
+        url=reverse('reception:patient-detail', args=[order.patient_id]),
+        exclude_user=user,
     )
     return order

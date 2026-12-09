@@ -33,6 +33,9 @@ from apps.workshop.exceptions import (
     WorkshopWorkflowError,
 )
 from apps.workshop.services.order_sync import sync_order_status
+from django.urls import reverse
+
+from apps.core.notifications import notify_groups
 
 SPECS_REQUIRED_STATUSES = {
     ITEM_STATUS_MANUFACTURING, ITEM_STATUS_AWAITING_SUPPLIER}
@@ -151,7 +154,9 @@ class WorkshopWorkflowService:
             updated_by=self.user,
             create_log=True,
         )
-
+        
+        self._notify_transition(item, new_status, description)
+        
         return item
 
     def send_to_workshop_queue(self, item, description=""):
@@ -248,6 +253,37 @@ class WorkshopWorkflowService:
             description=description,
         )
 
+    def _notify_transition(self, item, new_status, description=""):
+        order = item.order
+        label = f'«{item.service.name}» — {order.patient.full_name}'
+        reception_url = reverse('reception:patient-detail', args=[order.patient_id])
+        workshop_url = reverse('workshop:order-detail', args=[order.id])
+
+        if new_status == ITEM_STATUS_READY:
+            notify_groups(
+                ('Reception',), title='قلم آماده تحویل شد',
+                message=f'{label} آماده تحویل به بیمار است.',
+                url=reception_url, exclude_user=self.user,
+            )
+        elif new_status == ITEM_STATUS_CANCELLED:
+            notify_groups(
+                ('Reception',), title='قلم لغو شد',
+                message=f'{label} لغو شد. دلیل: {description[:150]}',
+                url=reception_url, exclude_user=self.user,
+            )
+        elif new_status == ITEM_STATUS_WORKSHOP_QUEUE:
+            notify_groups(
+                ('Workshop',), title='قلم جدید در صف کارگاه',
+                message=f'{label} به صف کارگاه اضافه شد.',
+                url=workshop_url, exclude_user=self.user,
+            )
+        elif new_status == ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION:
+            notify_groups(
+                ('Workshop',), title='قلم جدید برای ثبت نزد تولیدکننده',
+                message=f'{label} منتظر ثبت نزد تولیدکننده است.',
+                url=workshop_url, exclude_user=self.user,
+            )
+    
     def _lock_item(self, item):
         return (
             OrderItem.objects.select_for_update()

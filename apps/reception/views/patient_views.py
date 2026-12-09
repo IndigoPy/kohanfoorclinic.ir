@@ -2,7 +2,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q, Prefetch, Sum, Value
+from django.db.models import Count, Q, Prefetch, Sum, Value
 from django.core.paginator import Paginator
 
 from ..models import Patient, Document, Order
@@ -66,6 +66,20 @@ def reception_dashboard(request):
         appointment_type=AppointmentType.CHECKUP,
     ).select_related('patient').order_by('start_time', '-created_at')[:10]
 
+        # هـ) بیمارانی که حداقل یک قلمشان آماده تحویل است
+    ready_patients_qs = (
+        Patient.objects
+        .filter(orders__items__status='ready')
+        .annotate(ready_count=Count(
+            'orders__items',
+            filter=Q(orders__items__status='ready'),
+            distinct=True,
+        ))
+        .order_by('-ready_count', 'first_name', 'last_name')
+    )
+    ready_patients_total = ready_patients_qs.count()
+    ready_patients = list(ready_patients_qs[:12])
+    
     # ────── ۲. لیست کامل بیماران (برای جدول پایین) ──────
     patients_qs = Patient.objects.all().order_by('-created_at').prefetch_related(
         Prefetch(
@@ -134,6 +148,8 @@ def reception_dashboard(request):
         'waiting_qc_appointments': waiting_qc_appointments,
         'patients': page_obj,
         'search_query': search_query,
+        'ready_patients': ready_patients,
+        'ready_patients_total': ready_patients_total,
     }
     return render(request, 'reception/dashboard.html', context)
 

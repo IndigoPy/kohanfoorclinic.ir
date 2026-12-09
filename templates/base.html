@@ -1,4 +1,5 @@
 {% load static %}
+{% load persian_date %}
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -326,6 +327,38 @@
     line-height: 1.8;
 }
 
+/* ── badge های مشترک وضعیت (کارگاه) ── */
+.ws-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 850;
+}
+.ws-badge-sm { padding: 5px 8px; font-size: 0.68rem; }
+.ws-badge-success   { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+.ws-badge-warning   { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+.ws-badge-primary   { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+.ws-badge-info      { color: #0e7490; background: #ecfeff; border-color: #a5f3fc; }
+.ws-badge-danger    { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+.ws-badge-purple    { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }
+.ws-badge-dark      { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+.ws-badge-secondary { color: #475569; background: #f1f5f9; border-color: #e2e8f0; }
+
+button.system-notification {
+    width: 100%;
+    border: 0;
+    text-align: right;
+    cursor: pointer;
+}
+button.system-notification:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+}
     </style>
 
     {% block extra_head %}{% endblock %}
@@ -353,7 +386,9 @@
                         aria-controls="notificationsSidebar"
                         aria-label="اعلان‌ها">
                     <i class="fas fa-bell"></i>
-                    <span class="notification-badge">۵</span>
+                    {% if unread_notifications_count %}
+                         <span class="notification-badge">{% if unread_notifications_count > 99 %}۹۹+{% else %}{{ unread_notifications_count|persian_digits }}{% endif %}</span>
+                    {% endif %}
                 </button>
 
                 <span class="me-3 text-muted d-none d-md-inline">

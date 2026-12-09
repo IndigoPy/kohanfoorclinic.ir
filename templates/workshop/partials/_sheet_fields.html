@@ -1,0 +1,8 @@
+{% for f in fields %}
+<tr>
+    <th>{{ f.label }}</th>
+    <td>{% if f.type == 'checkbox' %}{% if f.value %}دارد{% else %}ندارد{% endif %}{% else %}{{ f.value|default:"—" }}{% endif %}</td>
+</tr>
+{% empty %}
+<tr><td colspan="2" class="muted">—</td></tr>
+{% endfor %}

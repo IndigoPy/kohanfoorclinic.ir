@@ -199,3 +199,42 @@ SYSTEM_TRANSITIONS = {
         ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
     },
 }
+
+
+# (tone, icon) برای نمایش یکدست وضعیت‌ها در همه قالب‌ها
+ITEM_STATUS_UI = {
+    ITEM_STATUS_DRAFT: ("secondary", "fas fa-pencil-alt"),
+    ITEM_STATUS_PENDING: ("warning", "fas fa-hourglass-half"),
+    ITEM_STATUS_WORKSHOP_QUEUE: ("primary", "fas fa-inbox"),
+    ITEM_STATUS_MANUFACTURING: ("warning", "fas fa-tools"),
+    ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION: ("secondary", "fas fa-file-signature"),
+    ITEM_STATUS_AWAITING_SUPPLIER: ("info", "fas fa-industry"),
+    ITEM_STATUS_RECEIVED_FROM_SUPPLIER: ("primary", "fas fa-box"),
+    ITEM_STATUS_READY_FOR_FITTING: ("info", "fas fa-shoe-prints"),
+    ITEM_STATUS_FITTING_COMPLETED: ("info", "fas fa-check"),
+    ITEM_STATUS_QC_PENDING: ("purple", "fas fa-clipboard-check"),
+    ITEM_STATUS_NEEDS_REVISION: ("danger", "fas fa-undo"),
+    ITEM_STATUS_QC_APPROVED: ("success", "fas fa-check-double"),
+    ITEM_STATUS_READY: ("success", "fas fa-check-circle"),
+    ITEM_STATUS_DELIVERED: ("dark", "fas fa-box-open"),
+    ITEM_STATUS_CANCELLED: ("danger", "fas fa-times-circle"),
+}
+
+ORDER_STATUS_UI = {
+    ORDER_STATUS_DRAFT: ("secondary", "fas fa-pencil-alt"),
+    ORDER_STATUS_AWAITING: ("warning", "fas fa-hourglass-half"),
+    ORDER_STATUS_CONFIRMED: ("primary", "fas fa-clipboard-check"),
+    ORDER_STATUS_MANUFACTURING: ("warning", "fas fa-tools"),
+    ORDER_STATUS_READY: ("success", "fas fa-check-circle"),
+    ORDER_STATUS_DELIVERED: ("dark", "fas fa-box-open"),
+    ORDER_STATUS_CANCELLED: ("danger", "fas fa-times-circle"),
+}
+
+# وضعیت‌هایی که ویرایش اندازه‌ها و مشخصات در آن‌ها مجاز است
+# (بعد از ارسال به کنترل کیفیت تا آماده‌تحویل فقط‌خواندنی است؛ از طریق «نیاز به اصلاح» باز می‌شود)
+SPECS_LOCKED_AFTER_QC_STATUSES = {
+    ITEM_STATUS_QC_PENDING,
+    ITEM_STATUS_QC_APPROVED,
+    ITEM_STATUS_READY,
+}
+SPECS_EDITABLE_STATUSES = ACTIVE_ITEM_STATUSES - SPECS_LOCKED_AFTER_QC_STATUSES

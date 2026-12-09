@@ -1,0 +1,133 @@
+{% load jformat %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>برگه ساخت — سفارش {{ order.id }} / قلم {{ item.id }}</title>
+    <style>
+        body { font-family: Tahoma, Arial, sans-serif; color: #000; margin: 0; background: #525659; font-size: 11pt; }
+        .sheet { width: 210mm; min-height: 290mm; margin: 15px auto; padding: 8mm; box-sizing: border-box; background: #fff; }
+        h1 { font-size: 17pt; margin: 0; }
+        .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+        .meta { font-size: 9pt; text-align: left; line-height: 1.8; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        th, td { border: 1px solid #000; padding: 4px 7px; text-align: right; vertical-align: top; }
+        th { background: #f1f1f1; width: 28%; font-weight: bold; }
+        .title { background: #222; color: #fff; padding: 4px 8px; font-weight: bold; margin: 8px 0 0; }
+        .muted { color: #777; }
+        .badge { display: inline-block; border: 1px solid #000; border-radius: 10px; padding: 1px 8px; margin: 1px; font-size: 10pt; }
+        .urgent { background: #000; color: #fff; }
+        .two { display: flex; gap: 8px; }
+        .two > div { flex: 1; }
+        .notes { border: 1px solid #000; padding: 6px 8px; min-height: 22mm; white-space: pre-line; margin-bottom: 8px; }
+        .sign { display: flex; justify-content: space-between; margin-top: 14mm; text-align: center; }
+        .sign div { width: 30%; border-top: 1px solid #000; padding-top: 4px; }
+        .no-print { text-align: center; padding: 10px; }
+        @media print {
+            body { background: #fff; }
+            .sheet { margin: 0; box-shadow: none; width: 100%; }
+            .no-print { display: none; }
+            @page { size: A4; margin: 6mm; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+<div class="no-print">
+    <button onclick="window.print()">چاپ</button>
+    <button onclick="window.close()">بستن</button>
+</div>
+
+<div class="sheet">
+    <div class="head">
+        <div>
+            <h1>برگه ساخت — کلینیک سلامت پا کهن</h1>
+            <div>
+                {{ item.service.name }}
+                {% if item.variant %}({{ item.variant }}){% endif %}
+                — تعداد: <strong>{{ item.quantity }}</strong>
+                {% if item.priority == 'urgent' %}<span class="badge urgent">اورژانسی</span>
+                {% elif item.priority == 'fast' %}<span class="badge">فوری</span>{% endif %}
+            </div>
+        </div>
+        <div class="meta">
+            سفارش: #{{ order.id }} | قلم: #{{ item.id }}<br>
+            وضعیت: {{ item.get_status_display }}<br>
+            چاپ: {{ printed_at|jformat:"%Y/%m/%d - %H:%M" }}
+        </div>
+    </div>
+
+    <table>
+        <tr>
+            <th>نام بیمار</th><td>{{ patient.full_name }}</td>
+            <th>شماره پرونده</th><td>{{ patient.case_number }}</td>
+        </tr>
+        <tr>
+            <th>سایز پا</th><td>{{ patient.foot_size|default:"—" }}</td>
+            <th>قد / وزن</th><td>{{ patient.height|default:"—" }} / {{ patient.weight|default:"—" }}</td>
+        </tr>
+        <tr>
+            <th>نحوه ساخت</th>
+            <td>{% if item.send_to == 'workshop' %}کارگاه کلینیک{% else %}تولیدکننده{% endif %}</td>
+            <th>موعد تحویل</th><td>{{ item.delivery_date|default:"—" }}</td>
+        </tr>
+        {% if item.send_to == 'manufacturer' %}
+        <tr>
+            <th>تولیدکننده</th><td>{{ item.supplier_name|default:"—" }}</td>
+            <th>کد سفارش</th><td dir="ltr">{{ item.supplier_order_ref|default:"—" }}</td>
+        </tr>
+        {% endif %}
+    </table>
+
+    <div class="title">طراحی‌ها</div>
+    <table>
+        <tr>
+            <th>هر دو پا</th>
+            <td>{% for d in designs_both %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}</td>
+        </tr>
+        <tr>
+            <th>پای راست</th>
+            <td>{% for d in designs_right %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}</td>
+        </tr>
+        <tr>
+            <th>پای چپ</th>
+            <td>{% for d in designs_left %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}</td>
+        </tr>
+    </table>
+
+    {% if item.spec.dynamic_fields %}
+    <div class="title">مشخصات محصول</div>
+    <table>{% include "workshop/partials/_sheet_fields.html" with fields=item.spec.dynamic_fields %}</table>
+    {% endif %}
+
+    <div class="title">اندازه‌ها{% if item.spec.different %} (پای راست و چپ متفاوت){% endif %}</div>
+    {% if item.spec.different %}
+    <div class="two">
+        <div>
+            <div class="muted">پای راست</div>
+            <table>{% include "workshop/partials/_sheet_fields.html" with fields=item.spec.right_fields %}</table>
+        </div>
+        <div>
+            <div class="muted">پای چپ</div>
+            <table>{% include "workshop/partials/_sheet_fields.html" with fields=item.spec.left_fields %}</table>
+        </div>
+    </div>
+    {% else %}
+    <table>{% include "workshop/partials/_sheet_fields.html" with fields=item.spec.same_fields %}</table>
+    {% endif %}
+
+    <div class="title">یادداشت پذیرش</div>
+    <div class="notes">{{ item.notes|default:"" }}{% if order.general_notes %}
+{{ order.general_notes }}{% endif %}</div>
+
+    <div class="title">یادداشت کارگاه / مراحل کار</div>
+    <div class="notes">{{ item.workshop_notes|default:"" }}</div>
+
+    <div class="sign">
+        <div>تکنسین ساخت</div>
+        <div>کنترل کیفیت</div>
+        <div>تحویل‌دهنده</div>
+    </div>
+</div>
+</body>
+</html>

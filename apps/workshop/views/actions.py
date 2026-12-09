@@ -242,8 +242,13 @@ def mark_fitting_completed(request, item_id):
 
 @login_required
 def request_revision(request, item_id):
-    return _handle_workflow_action(request, item_id, "request_revision",
-                                   "قلم برای اصلاح برگشت داده شد.", "نیاز به اصلاح")
+    return _handle_workflow_action(
+        request=request,
+        item_id=item_id,
+        service_method_name="request_revision",
+        success_message="قلم برای اصلاح برگشت داده شد.",
+        default_description="",
+    )
     
 @login_required
 def deliver_item(request, item_id):
@@ -316,7 +321,8 @@ def bulk_send_to_qc(request, order_id):
     service = WorkshopWorkflowService(user=request.user)
     sent = skipped = 0
     eligible = order.items.filter(status__in=[
-        'manufacturing', 'received_from_supplier', 'ready_for_fitting'])
+        'manufacturing', 'received_from_supplier',
+        'ready_for_fitting', 'fitting_completed'])
     for item in eligible:
         try:
             service.send_to_qc(item=item, description='ارسال گروهی به کنترل کیفیت')
@@ -328,3 +334,18 @@ def bulk_send_to_qc(request, order_id):
     if skipped or not sent:
         messages.warning(request, f'{skipped} قلم قابل ارسال نبود.' if sent else 'قلم قابل ارسالی یافت نشد.')
     return redirect('workshop:order-detail', order_id=order.id)
+
+@login_required
+@require_POST
+def cancel_item(request, item_id):
+    return _handle_workflow_action(
+        request=request,
+        item_id=item_id,
+        service_method_name="cancel_item",
+        success_message=(
+            "قلم لغو شد و از مبلغ سفارش کم شد. "
+            "لطفاً موضوع را به پذیرش اطلاع دهید تا با بیمار هماهنگ کنند."
+        ),
+        default_description="",
+        allowed_groups=WORKSHOP_ONLY,
+    )

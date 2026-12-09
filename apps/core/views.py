@@ -6,7 +6,10 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.utils import timezone
 from apps.reception.models import Order
-
+from django.shortcuts import get_object_or_404
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+from apps.reception.models import Notification
 
 
 @login_required
@@ -50,3 +53,35 @@ def custom_403_view(request, exception=None):
     
     # هدایت به صفحه لاگین (نام url لاگین خود را به جای 'login' قرار دهید)
     return redirect('login')
+
+def _safe_redirect_target(request, candidate):
+    if candidate and url_has_allowed_host_and_scheme(
+        url=candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return None
+
+
+def _back(request):
+    return _safe_redirect_target(request, request.META.get('HTTP_REFERER')) or 'main-dashboard'
+
+
+@login_required
+@require_POST
+def notification_open(request, pk):
+    notification = get_object_or_404(Notification, pk=pk, user_id=request.user.id)
+    if not notification.is_read:
+        notification.is_read = True
+        notification.save(update_fields=['is_read', 'updated_at'])
+
+    target = _safe_redirect_target(request, notification.url)
+    return redirect(target or _back(request))
+
+
+@login_required
+@require_POST
+def notifications_read_all(request):
+    Notification.objects.filter(user_id=request.user.id, is_read=False).update(is_read=True)
+    return redirect(_back(request))

@@ -4,6 +4,11 @@ from django.utils import timezone
 
 from apps.reception.models.orders import extract_foot_length
 from apps.reception.utils import normalize_digits
+from apps.workshop.constants import (
+    LOCKED_ORDER_STATUSES,
+    SPECS_EDITABLE_STATUSES,
+    SPECS_LOCKED_AFTER_QC_STATUSES,
+)
 from apps.workshop.models import WorkshopStatusLog
 from apps.workshop.services.logging import create_workshop_log
 
@@ -14,6 +19,28 @@ ROUTES = {
     'manufacturer': 'سفارش به تولیدکننده',
 }
 ROUTE_EDITABLE_STATUSES = ('draft', 'pending')
+
+def specs_edit_block_reason(item):
+    """اگر ویرایش مشخصات مجاز باشد '' و در غیر این صورت دلیل فارسی را برمی‌گرداند."""
+    order = item.order
+
+    if order.status == 'draft':      # فاز اندازه‌گیری قبل از ثبت نهایی
+        if (order.measurement_status in ('requested', 'completed')
+                and item.status in ('draft', 'pending')):
+            return ''
+        return 'این پرونده در مرحله‌ی اندازه‌گیری نیست و مشخصات قابل ویرایش نیست.'
+
+    if order.status in LOCKED_ORDER_STATUSES:
+        return 'سفارش تحویل‌شده یا لغوشده است و مشخصات قابل ویرایش نیست.'
+
+    if item.status in SPECS_EDITABLE_STATUSES:
+        return ''
+
+    if item.status in SPECS_LOCKED_AFTER_QC_STATUSES:
+        return ('بعد از ارسال به کنترل کیفیت، ویرایش مشخصات ممکن نیست. '
+                'برای اصلاح ابتدا قلم را با «نیاز به اصلاح» برگردانید.')
+
+    return 'در وضعیت فعلی امکان ویرایش مشخصات این محصول وجود ندارد.'
 
 def _options(field):
     return [o.strip() for o in (field.dropdown_options or '').split(',') if o.strip()]
@@ -191,4 +218,6 @@ def get_spec_context(item):
         'can_set_route': item.status in ROUTE_EDITABLE_STATUSES,
         'send_to': item.send_to,
         'send_to_confirmed': item.send_to_confirmed,
+        'edit_block_reason': (reason := specs_edit_block_reason(item)),
+        'can_edit': not reason,
     }
