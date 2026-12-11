@@ -213,3 +213,11 @@ def sms_log_post_save(sender, instance, created, raw=False, **kwargs):
     kw = builders.sms_log(instance)
     if kw:
         log_event(**kw)
+
+from apps.reception.models.visit import VisitFee
+
+@receiver(post_save, sender=VisitFee)
+@_safe
+def visit_fee_post_save(sender, instance, raw=False, **kwargs):
+    if not raw and instance.status in ('paid', 'waived'):
+        log_event(**builders.visit_fee_event(instance))

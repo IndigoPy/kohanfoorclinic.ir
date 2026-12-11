@@ -219,3 +219,6 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000
 
 CRM_PUBLIC_BASE_URL = 'https://kohanfootclinic.ir'   # آدرس پایه‌ی لینک پیامک
 CRM_CLINIC_NAME = 'کلینیک کهن'
+
+VISIT_FEE_DEFAULT = 0          # مبلغ پیشنهادی (تومان)
+VISIT_FEE_VALIDITY_DAYS = 365

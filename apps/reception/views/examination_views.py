@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.core.decorators import group_required
+from apps.reception.models.visit import VisitFee
 
 from ..models import (
     Patient, Examination, Services, Design, Exercises,
@@ -194,9 +195,12 @@ def create_examination(request, patient_id):
         return redirect("reception:patient-detail", patient_id=patient.id)
 
     # ---------- GET ----------
+    state, _ = VisitFee.status_for(patient)
+
     context = {
         "patient": patient,
         "current_persian_date": to_persian_date_str(timezone.now()),
+        'visit_state' : state,
         **_form_context(),
     }
     return render(request, "reception/examination.html", context)

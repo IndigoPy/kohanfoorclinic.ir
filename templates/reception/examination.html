@@ -297,6 +297,10 @@
 {% endblock %}
 
 {% block content %}
+{% if visit_state != 'valid' %}
+<div class="alert alert-warning m-3">حق ویزیت این مراجع هنوز دریافت نشده / اعتبارش تمام شده است.
+  <a href="{% url 'reception:patient-detail' patient.id %}">ثبت حق ویزیت</a></div>
+{% endif %}
 <div class="container-fluid py-4">
     <div class="row gx-4">
         <!-- Sidebar -->

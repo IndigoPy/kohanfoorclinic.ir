@@ -1,0 +1,70 @@
+{% load jformat %}
+<div class="mb-4">
+  {% if visit_state == 'valid' %}
+    <div class="alert alert-success d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-check-circle me-1"></i> حق ویزیت پرداخت شده؛ اعتبار تا {{ visit_fee.valid_until|jformat:"%Y/%m/%d" }}</span>
+    </div>
+  {% elif visit_state == 'unpaid' %}
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><i class="fas fa-exclamation-triangle me-1"></i> حق ویزیت ({{ visit_fee.formatted_amount }} تومان) هنوز دریافت نشده است.</span>
+      <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#payVisitModal">دریافت</button>
+    </div>
+  {% else %}
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><i class="fas fa-user-md me-1"></i>
+        {% if visit_state == 'expired' %}اعتبار حق ویزیت تمام شده ({{ visit_fee.valid_until|jformat:"%Y/%m/%d" }}).{% else %}حق ویزیت ثبت نشده است.{% endif %}
+      </span>
+      <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#addVisitModal">ثبت حق ویزیت</button>
+    </div>
+  {% endif %}
+</div>
+
+<!-- ثبت حق ویزیت جدید -->
+<div class="modal fade" id="addVisitModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form method="post" action="{% url 'reception:add-visit-fee' patient.id %}">
+    {% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title">حق ویزیت</h5>
+      <button type="button" class="btn-close ms-0" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="row g-3">
+        <div class="col-6"><label class="form-label small">مبلغ (تومان)</label>
+          <input type="text" name="amount" class="form-control" inputmode="numeric" value="{{ default_visit_fee }}"></div>
+        <div class="col-6"><label class="form-label small">بابت</label>
+          <select name="reason" class="form-select">
+            <option value="initial" {% if suggested_visit_reason == 'initial' %}selected{% endif %}>اولین مراجعه</option>
+            <option value="renewal" {% if suggested_visit_reason == 'renewal' %}selected{% endif %}>مراجعه مجدد</option>
+            <option value="other">سایر</option></select></div>
+        <div class="col-6"><label class="form-label small">روش پرداخت</label>
+          <select name="method" class="form-select">{% for v, l in payment_methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="form-label small">حساب</label>
+          <select name="account" class="form-select"><option value="">—</option>
+            {% for a in payment_accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label small">شماره پیگیری / توضیح (برای معافیت الزامی)</label>
+          <input type="text" name="reference_number" class="form-control mb-2" placeholder="شماره پیگیری">
+          <input type="text" name="notes" class="form-control" placeholder="توضیحات / دلیل معافیت"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button name="action" value="waive" class="btn btn-outline-secondary">معاف</button>
+      <button name="action" value="unpaid" class="btn btn-outline-warning">ثبت بدون دریافت</button>
+      <button name="action" value="pay" class="btn btn-success">دریافت و ثبت</button>
+    </div>
+  </form>
+</div></div></div>
+
+{% if visit_state == 'unpaid' %}
+<div class="modal fade" id="payVisitModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form method="post" action="{% url 'reception:pay-visit-fee' visit_fee.id %}">
+    {% csrf_token %}
+    <div class="modal-body">
+      <label class="form-label small">مبلغ (تومان)</label>
+      <input type="text" name="amount" class="form-control mb-2" value="{{ visit_fee.amount|floatformat:0 }}">
+      <select name="method" class="form-select mb-2">{% for v, l in payment_methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <select name="account" class="form-select mb-2"><option value="">—</option>
+        {% for a in payment_accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select>
+      <input type="text" name="reference_number" class="form-control" placeholder="شماره پیگیری">
+    </div>
+    <div class="modal-footer"><button class="btn btn-success">دریافت</button></div>
+  </form>
+</div></div></div>
+{% endif %}

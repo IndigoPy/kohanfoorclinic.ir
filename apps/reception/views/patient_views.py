@@ -6,6 +6,7 @@ from django.db.models import Count, Q, Prefetch, Sum, Value
 from django.core.paginator import Paginator
 
 from apps.crm.models import PatientTag
+from config import settings
 
 from ..models import Patient, Document, Order
 from apps.core.decorators import group_required
@@ -24,6 +25,8 @@ from django.views.decorators.http import require_POST
 from apps.appointments.models import Appointment
 from apps.appointments.models.choices import AppointmentType, AppointmentStatus
 from ..utils import standardize_persian_date, resolve_referrer, referrer_initial, referrer_initial_from_raw
+
+from ..models.visit import VisitFee
 
 def is_manager(user):
     """فقط سوپریوزر یا عضو گروه Manager اجازه ویرایش/حذف تراکنش دارد"""
@@ -537,6 +540,8 @@ def patient_detail(request, patient_id):
         .order_by('-created_at')
     )
 
+
+    
     examinations = list(examinations_qs)
     for exam in examinations:
         exam_orders = list(exam.orders.all())
@@ -613,6 +618,15 @@ def patient_detail(request, patient_id):
         'is_manager': is_manager(request.user),
         'insurance_info': insurance_info,
     }
+    
+    visit_state, visit_fee = VisitFee.status_for(patient)
+    context.update({
+        'visit_state': visit_state,
+        'visit_fee': visit_fee,
+        'visit_fees': patient.visit_fees.select_related('received_by', 'account'),
+        'suggested_visit_reason': VisitFee.suggested_reason(patient),
+        'default_visit_fee': getattr(settings, 'VISIT_FEE_DEFAULT', 0),
+    })
 
     return render(
         request,

@@ -465,3 +465,11 @@ def sms_log(log, cache=None):
     base = dict(event_type=etype, occurred_at=log.date, dedupe_key=f'smslog:{log.pk}',
                 description='\n'.join(lines))
     return _phone_event(base, target, log.number, log.name)
+
+def visit_fee_event(fee):
+    label = 'معاف شد' if fee.status == 'waived' else f'{money(fee.amount)} تومان دریافت شد'
+    return dict(
+        event_type='visit_fee_paid', patient_id=fee.patient_id, user_id=fee.received_by_id,
+        occurred_at=fee.paid_at, dedupe_key=f'visitfee:{fee.pk}:{fee.status}',
+        title=f'حق ویزیت {label}', description=fee.get_reason_display(),
+    )

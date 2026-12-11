@@ -30,6 +30,7 @@ EVENT_TYPES = {
     'document_uploaded':  ('بارگذاری مدرک',            'file',        'fa-file-upload',    'secondary'),
     'tag_added':          ('افزودن برچسب',             'file',        'fa-tag',            'info'),
     'tag_removed':        ('حذف برچسب',                'file',        'fa-tag',            'secondary'),
+    'visit_fee_paid': ('حق ویزیت', 'finance', 'fa-user-md', 'success'),
     # بالینی
     'exam_created':       ('ثبت معاینه',               'clinical',    'fa-stethoscope',    'primary'),
     'exam_updated':       ('ویرایش معاینه',            'clinical',    'fa-stethoscope',    'secondary'),

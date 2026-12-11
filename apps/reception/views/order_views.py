@@ -1054,10 +1054,14 @@ def print_order_invoice(request, order_id, print_type):
         messages.error(request, 'ابتدا فاکتور را ثبت کنید.')
         return redirect('reception:patient-detail', patient_id=order.patient_id)
 
+    visit_fee = order.patient.visit_fees.filter(
+    status__in=('paid', 'waived')).order_by('-paid_at').first()
+    
     context = {
         'order': order,
         'invoice': invoice,
         'print_type': print_type,
+        'visit_fee': visit_fee
     }
 
     return render(request, template_name, context)

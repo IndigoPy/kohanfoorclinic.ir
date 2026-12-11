@@ -75,7 +75,7 @@
       <tbody>
         <tr>
           <td>ویزیت / معاینه</td>
-          <td>ثبت نشده</td>
+          <td>{% if visit_fee %}{{ visit_fee.formatted_amount }} تومان{% else %}ثبت نشده{% endif %}</td>
         </tr>
       </tbody>
     </table>
