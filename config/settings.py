@@ -50,7 +50,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'channels',
     'apps.calls',
-    'apps.crm',
+    'apps.crm.apps.CrmConfig',
 ]
 
 MIDDLEWARE = [
@@ -213,3 +213,7 @@ CHANNEL_LAYERS = {
 }
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000
+
+
+CRM_PUBLIC_BASE_URL = 'https://kohanfootclinic.ir'   # آدرس پایه‌ی لینک پیامک
+CRM_CLINIC_NAME = 'کلینیک کهن'

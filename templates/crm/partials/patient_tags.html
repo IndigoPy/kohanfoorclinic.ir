@@ -1,0 +1,79 @@
+<div class="crm-tags d-inline-flex flex-wrap align-items-center justify-content-center gap-2"
+     data-url="{% url 'crm:patient-tags' patient.id %}">
+  {% csrf_token %}
+  {% for a in assigned %}
+  <span class="badge rounded-pill d-inline-flex align-items-center gap-1 px-3 py-2"
+        style="background:{{ a.tag.color }};font-size:.82rem">
+    <i class="fas fa-tag"></i>{{ a.tag.name }}
+    <button type="button" class="btn-close btn-close-white ms-1" style="font-size:.5rem"
+            data-tag-remove="{{ a.tag_id }}" aria-label="حذف برچسب"></button>
+  </span>
+  {% endfor %}
+
+  <div class="dropdown">
+    <button type="button" class="btn btn-sm btn-light rounded-pill dropdown-toggle"
+            data-bs-toggle="dropdown" data-bs-auto-close="outside">
+      <i class="fas fa-plus me-1"></i> برچسب
+    </button>
+    <div class="dropdown-menu p-2 text-start" style="min-width:250px;color:#212529">
+      {% for t in available %}
+      <button type="button" class="dropdown-item rounded text-end" data-tag-add="{{ t.pk }}">
+        <span class="ms-2" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ t.color }}"></span>{{ t.name }}
+      </button>
+      {% endfor %}
+      {% if available %}<hr class="my-2">{% endif %}
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" maxlength="40" placeholder="برچسب جدید..." data-tag-new>
+        <input type="color" class="form-control form-control-color" value="#6366f1" data-tag-color style="max-width:42px">
+        <button type="button" class="btn btn-primary" data-tag-create>افزودن</button>
+      </div>
+    </div>
+  </div>
+  <span class="small d-none" style="color:#fecaca" data-tag-error></span>
+</div>
+
+<script>
+(function () {
+  if (window.__crmTags) return;
+  window.__crmTags = true;
+
+  async function send(wrap, fd) {
+    const err = wrap.querySelector('[data-tag-error]');
+    err.classList.add('d-none');
+    try {
+      const r = await fetch(wrap.dataset.url, {
+        method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) {
+        err.textContent = d.error || 'عملیات ناموفق بود.';
+        err.classList.remove('d-none');
+        return;
+      }
+      wrap.outerHTML = d.html;
+    } catch (e) {
+      err.textContent = 'خطا در ارتباط با سرور.';
+      err.classList.remove('d-none');
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    const wrap = e.target.closest('.crm-tags');
+    if (!wrap) return;
+    const add = e.target.closest('[data-tag-add]');
+    const rem = e.target.closest('[data-tag-remove]');
+    const create = e.target.closest('[data-tag-create]');
+    if (!add && !rem && !create) return;
+
+    const fd = new FormData();
+    fd.append('csrfmiddlewaretoken', wrap.querySelector('[name=csrfmiddlewaretoken]').value);
+    if (add) { fd.append('action', 'add'); fd.append('tag_id', add.dataset.tagAdd); }
+    else if (rem) { fd.append('action', 'remove'); fd.append('tag_id', rem.dataset.tagRemove); }
+    else {
+      fd.append('action', 'create');
+      fd.append('name', wrap.querySelector('[data-tag-new]').value);
+      fd.append('color', wrap.querySelector('[data-tag-color]').value);
+    }
+    send(wrap, fd);
+  });
+})();
+</script>

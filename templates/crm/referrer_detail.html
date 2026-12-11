@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load humanize jformat persian_date %}
+{% block title %}معرف: {{ info.name }}{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+<style>
+  .dash-card { background:#fff; border:1px solid #e8eaf3; border-radius:16px; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .dash-card .hd { padding:.85rem 1.1rem; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; }
+  .kpi { background:#fff; border:1px solid #e8eaf3; border-radius:16px; padding:1rem 1.2rem; height:100%; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .kpi .num { font-size:1.5rem; font-weight:800; }
+  .kpi .lbl { color:#64748b; font-size:.82rem; }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:150px; padding:0 1.1rem; }
+  .bars .b { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; min-width:0; }
+  .bars .b i { display:block; width:100%; background:#10b981; border-radius:6px 6px 0 0; }
+  .bars .b small { font-size:.6rem; color:#94a3b8; margin-top:4px; white-space:nowrap; }
+  .bars .b span { font-size:.62rem; color:#475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-user-tag text-primary me-2"></i>{{ info.name }}</h3>
+      <div class="text-muted small">{{ info.sub }}</div>
+    </div>
+    <div class="d-flex gap-2">
+      {% if kind == 'pat' %}<a href="{% url 'reception:patient-detail' info.obj.id %}" class="btn btn-outline-primary">پرونده‌ی این بیمار</a>{% endif %}
+      <a href="{% url 'crm:referrers' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-right me-1"></i> تحلیل معرف‌ها</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">پرونده</div><div class="num">{{ kpi.patients|persian_digits }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">به سفارش رسید</div><div class="num">{{ kpi.ordered|persian_digits }}</div>
+      <div class="lbl">{% if kpi.rate is not None %}{{ kpi.rate|persian_digits }}٪{% else %}—{% endif %}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">تحویل‌شده</div><div class="num">{{ kpi.delivered|persian_digits }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">فروش</div><div class="num text-success">{{ kpi.sales|intcomma|persian_digits }}</div><div class="lbl">میانگین: {{ kpi.avg|intcomma|persian_digits }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">دریافتی</div><div class="num">{{ kpi.paid|intcomma|persian_digits }}</div></div></div>
+    <div class="col-6 col-lg-2"><div class="kpi"><div class="lbl">مانده</div><div class="num {% if kpi.remaining %}text-danger{% endif %}">{{ kpi.remaining|intcomma|persian_digits }}</div></div></div>
+  </div>
+
+  {% if appts %}
+  <div class="alert alert-light border small">
+    <i class="fas fa-calendar-check text-info me-1"></i>
+    {{ appts.total|persian_digits }} نوبت با این معرف ثبت شده است{% if appts.pending %}؛
+    <strong>{{ appts.pending|persian_digits }}</strong> نوبت‌ِ آینده هنوز پرونده ندارد{% endif %}.
+  </div>
+  {% endif %}
+
+  <div class="dash-card mb-4">
+    <div class="hd"><strong><i class="fas fa-chart-column text-success me-1"></i> فروش پرونده‌های ۱۲ ماه اخیر (بر اساس ماه پذیرش)</strong></div>
+    <div class="bars my-3">
+      {% for s in series %}
+      <div class="b" title="{{ s.patients }} پرونده — {{ s.sales|intcomma }} تومان">
+        <span>{% if s.patients %}{{ s.patients|persian_digits }}{% endif %}</span>
+        <i style="height:{{ s.pct }}%"></i>
+        <small>{{ s.label }}</small>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="px-3 pb-2 small text-muted">عدد بالای هر ستون، تعداد پرونده‌ی جدید آن ماه است.</div>
+  </div>
+
+  <div class="dash-card">
+    <div class="hd"><strong><i class="fas fa-users text-primary me-1"></i> مراجعین این معرف ({{ page_obj.paginator.count|persian_digits }})</strong></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>مراجع</th><th>پرونده</th><th>پذیرش</th><th class="text-center">سفارش</th><th class="text-end">فروش</th><th class="text-end">دریافتی</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          {% for p in page_obj %}
+          <tr>
+            <td><a href="{% url 'reception:patient-detail' p.id %}" class="fw-bold text-dark">{{ p.full_name }}</a></td>
+            <td class="small text-muted">{{ p.case_number }}</td>
+            <td class="small">{{ p.admission_date|jformat:"%Y/%m/%d" }}</td>
+            <td class="text-center">{{ p.orders_n|persian_digits }}</td>
+            <td class="text-end">{{ p.sales|floatformat:0|intcomma|persian_digits }}</td>
+            <td class="text-end">{{ p.paid|floatformat:0|intcomma|persian_digits }}</td>
+            <td>
+              {% if p.has_delivered %}<span class="badge bg-success">تحویل شده</span>
+              {% elif p.has_order %}<span class="badge bg-primary">سفارش دارد</span>
+              {% elif p.has_exam %}<span class="badge bg-warning text-dark">معاینه، بدون سفارش</span>
+              {% else %}<span class="badge bg-light text-dark border">بدون معاینه</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">مراجعی ثبت نشده است.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+    <nav class="p-3"><ul class="pagination justify-content-center mb-0">
+      {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?kind={{ kind }}&id={{ ident|urlencode }}&page={{ page_obj.previous_page_number }}">قبلی</a></li>{% endif %}
+      <li class="page-item active"><span class="page-link">{{ page_obj.number|persian_digits }} از {{ page_obj.paginator.num_pages|persian_digits }}</span></li>
+      {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?kind={{ kind }}&id={{ ident|urlencode }}&page={{ page_obj.next_page_number }}">بعدی</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

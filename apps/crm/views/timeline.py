@@ -14,10 +14,8 @@ from apps.core.decorators import group_required, user_in_groups
 from apps.reception.models import Patient
 from apps.reception.utils import normalize_digits
 
-from .models import (
-    CATEGORY_LABELS, MANUAL_EVENT_TYPES, PatientEvent,
-)
-from .services import log_event
+from ..models import CATEGORY_LABELS, MANUAL_EVENT_TYPES, PatientEvent
+from ..services import log_event
 
 ACCESS_GROUPS = ('Reception', 'Examiner')
 PAGE_SIZE = 30

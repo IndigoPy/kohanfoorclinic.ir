@@ -1,78 +1,80 @@
-{% load exam_filters %}
-<div class="sidebar-menu-inner">
-    <div class="sidebar-header text-center">
-        <h3>کلینیک ارتوپدی فنی کهن</h3>
-        <p>سیستم مدیریت کلینیک</p>
+{% load exam_filters crm_tags %}
+<style>
+.kohan-menu { --ink:#173c40; --accent:#09685e; background:#f5faf9; color:var(--ink); padding:1rem; text-align:start; }
+.kohan-menu header { background:#174d50; color:white; border-radius:1rem; padding:1.1rem; margin-block-end:1.2rem; }
+.kohan-menu h3 { font-size:1.1rem; margin:0 0 .35rem; color:inherit; }
+.kohan-menu header p { margin:0; font-size:.85rem; color:#d4ece8; }
+.kohan-menu details { background:white; border:1px solid #d7e5e2; border-radius:.8rem; margin:.5rem 0; padding:.2rem; }
+.kohan-menu summary,.kohan-menu a,.kohan-menu .pending { display:flex; align-items:center; gap:.65rem; padding:.65rem .75rem; border-radius:.55rem; color:inherit; }
+.kohan-menu summary { cursor:pointer; list-style:none; font-weight:600; }
+.kohan-menu summary::-webkit-details-marker { display:none; }
+.kohan-menu summary::after { content:''; width:.48rem; height:.48rem; margin-inline-start:auto; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.kohan-menu details[open] summary::after { transform:rotate(225deg); }
+.kohan-menu i { width:1.25rem; text-align:center; }
+.kohan-menu .sub { margin:.25rem .75rem .5rem; border-inline-start:2px solid #d7e5e2; padding-inline-start:.5rem; font-size:.94rem; }
+.kohan-menu a { text-decoration:none; }
+.kohan-menu a:hover,.kohan-menu summary:hover { background:#eef6f4; }
+.kohan-menu a.active { color:var(--accent); background:#daf1e9; font-weight:700; }
+.kohan-menu :is(summary,a):focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.kohan-menu .pending { color:#59696b; }
+.kohan-menu .pending small { margin-inline-start:auto; font-size:.74rem; }
+.kohan-menu .logout { color:#923c38; margin-block-start:1rem; }
+</style>
+<nav class="sidebar-menu-inner kohan-menu" dir="rtl" lang="fa" aria-label="منوی کلینیک">
+  <header><h3>کلینیک ارتوپدی فنی کهن</h3><p>سیستم مدیریت کلینیک</p></header>
+  {% with ns=request.resolver_match.namespace page=request.resolver_match.url_name %}
+  {% if user|has_group:"Reception" %}
+  <details {% if ns == 'reception' or ns == 'appointments' %}open{% endif %}>
+    <summary><i class="fas fa-user-check" aria-hidden="true"></i>پذیرش و نوبت‌دهی</summary>
+    <div class="sub">
+      <a href="{% url 'reception:dashboard' %}" {% if ns == 'reception' %}class="active"{% endif %}>پذیرش بیمار</a>
+      <a href="{% url 'appointments:list' %}" {% if ns == 'appointments' %}class="active"{% endif %}>نوبت‌دهی</a>
     </div>
+  </details>
+  {% endif %}
+  {% if user|has_group:"Reception,Examiner" %}
+  <details {% if ns == 'crm' %}open{% endif %}>
+    <summary><i class="fas fa-users" aria-hidden="true"></i>ارتباط با مراجعین</summary>
+    <div class="sub">
+      <a href="{% url 'crm:dashboard' %}" {% if ns == 'crm' and page == 'dashboard' %}class="active" aria-current="page"{% endif %}>داشبورد CRM</a>
+      <a href="{% url 'crm:followup-list' %}" {% if ns == 'crm' and page == 'followup-list' %}class="active" aria-current="page"{% endif %}>پیگیری مراجعین {% followup_badge user %}</a>
+      <a href="{% url 'crm:reactivation' %}"
+        class="nav-link-custom {% if request.resolver_match.url_name == 'reactivation' %}active{% endif %}">
+          <i class="fas fa-rotate"></i>
+          <span>بازفعال‌سازی مراجعین</span>
+      </a>
+      <a href="{% url 'crm:satisfaction' %}"
+        class="nav-link-custom {% if request.resolver_match.url_name == 'satisfaction' %}active{% endif %}">
+          <i class="fas fa-star"></i>
+          <span>رضایت مراجعین</span>
+      </a>
+      <a href="{% url 'crm:review-queue' %}" {% if ns == 'crm' and page == 'review-queue' %}class="active" aria-current="page"{% endif %}>تعیین صاحب شماره  {% followup_badge user %}</a>
+      <a href="{% url 'crm:referrers' %}" {% if ns == 'crm' and page == 'referrers' %}class="active" aria-current="page"{% endif %}>تحلیل معرفین {% followup_badge user %}</a>
+      <a href="{% url 'calls:dashboard' %}" {% if ns == 'calls' and page == 'dashboard' %}class="active" aria-current="page"{% endif %}>سابقه تلفن همراه {% followup_badge user %}</a>
 
-    <div class="mt-4">
-        {% if user|has_group:"Reception" %}
-        <a href="{% url 'reception:dashboard' %}" class="nav-link-custom {% if request.resolver_match.namespace == 'reception' %}active{% endif %}">
-            <i class="fas fa-user-check"></i>
-            <span>پذیرش بیمار</span>
-        </a>
-        {% endif %}
-
-        {% if user|has_group:"Reception" %}
-        <a href="{% url 'appointments:list' %}" class="nav-link-custom {% if request.resolver_match.namespace == 'appointments' %}active{% endif %}">
-            <i class="fas fa-user-plus"></i>
-            <span>نوبت دهی</span>
-        </a>
-        {% endif %}
-
-                {% if user|has_group:"Workshop" %}
-        <a href="{% url 'workshop:dashboard' %}"
-           class="nav-link-custom {% if request.resolver_match.namespace == 'workshop' and request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
-            <i class="fas fa-tools"></i>
-            <span>کارگاه تولید</span>
-        </a>
-        <a href="{% url 'workshop:measurement-list' %}"
-           class="nav-link-custom {% if request.resolver_match.url_name == 'measurement-list' or request.resolver_match.url_name == 'measurement-detail' %}active{% endif %}">
-            <i class="fas fa-ruler-combined"></i>
-            <span>صف اندازه‌گیری</span>
-        </a>
-        <a href="{% url 'workshop:item-queue' %}"
-           class="nav-link-custom {% if request.resolver_match.url_name == 'item-queue' %}active{% endif %}">
-            <i class="fas fa-layer-group"></i>
-            <span>صف اقلام</span>
-        </a>
-        <a href="{% url 'workshop:order-list' %}"
-           class="nav-link-custom {% if request.resolver_match.url_name == 'order-list' or request.resolver_match.url_name == 'order-detail' %}active{% endif %}">
-            <i class="fas fa-boxes"></i>
-            <span>سفارش‌های کارگاه</span>
-        </a>
-                <a href="{% url 'workshop:report' %}"
-           class="nav-link-custom {% if request.resolver_match.url_name == 'report' %}active{% endif %}">
-            <i class="fas fa-chart-bar"></i>
-            <span>گزارش کارگاه</span>
-        </a>
-        {% endif %}
-        
-        <a href="#" class="nav-link-custom">
-            <i class="fas fa-chart-bar"></i>
-            <span>گزارشات و آمار</span>
-        </a>
-
-        <a href="#" class="nav-link-custom">
-            <i class="fas fa-calendar-check"></i>
-            <span>پیگیری مراجعین</span>
-        </a>
-
-        <a href="#" class="nav-link-custom">
-            <i class="fas fa-users"></i>
-            <span>مدیریت پرسنل</span>
-        </a>
-
-        <a href="#" class="nav-link-custom">
-            <i class="fas fa-box-open"></i>
-            <span>انبار و موجودی</span>
-        </a>
-
-        <hr class="mx-3 my-4 border-light opacity-25">
-
-        <a href="{% url 'users:logout' %}" class="nav-link-custom">
-            <i class="fas fa-sign-out-alt"></i>
-            <span>خروج از سیستم</span>
-        </a>
     </div>
-</div>
+  </details>
+  {% endif %}
+  {% if user|has_group:"Workshop" %}
+  <details {% if ns == 'workshop' %}open{% endif %}>
+    <summary><i class="fas fa-tools" aria-hidden="true"></i>کارگاه تولید</summary>
+    <div class="sub">
+      <a href="{% url 'workshop:dashboard' %}" {% if ns == 'workshop' and page == 'dashboard' %}class="active" aria-current="page"{% endif %}>داشبورد کارگاه</a>
+      <a href="{% url 'workshop:measurement-list' %}" {% if ns == 'workshop' %}{% if page == 'measurement-list' or page == 'measurement-detail' %}class="active"{% endif %}{% endif %}>صف اندازه‌گیری</a>
+      <a href="{% url 'workshop:item-queue' %}" {% if ns == 'workshop' and page == 'item-queue' %}class="active" aria-current="page"{% endif %}>صف اقلام</a>
+      <a href="{% url 'workshop:order-list' %}" {% if ns == 'workshop' %}{% if page == 'order-list' or page == 'order-detail' %}class="active"{% endif %}{% endif %}>سفارش‌های کارگاه</a>
+      <a href="{% url 'workshop:report' %}" {% if ns == 'workshop' and page == 'report' %}class="active" aria-current="page"{% endif %}>گزارش کارگاه</a>
+    </div>
+  </details>
+  {% endif %}
+  {% endwith %}
+  <details>
+    <summary><i class="fas fa-clinic-medical" aria-hidden="true"></i>مدیریت کلینیک</summary>
+    <div class="sub">
+      <span class="pending">گزارش‌ها و آمار <small>غیرفعال</small></span>
+      <span class="pending">مدیریت پرسنل <small>غیرفعال</small></span>
+      <span class="pending">انبار و موجودی <small>غیرفعال</small></span>
+    </div>
+  </details>
+  <a href="{% url 'users:logout' %}" class="logout"><i class="fas fa-sign-out-alt" aria-hidden="true"></i>خروج از سیستم</a>
+</nav>

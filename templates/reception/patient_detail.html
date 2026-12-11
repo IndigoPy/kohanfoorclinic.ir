@@ -824,6 +824,9 @@
                     <p class="mb-0 opacity-90" >شماره پرونده: <strong>{{ patient.case_number }}</strong></p>
                     <p class="mb-0 opacity-90">تاریخ پذیرش: {{ patient.admission_date|jformat:"%Y/%m/%d"|persian_month }}</p>
                     <p class="mb-0 opacity-90">سن: {{ patient.get_age|default:"نامشخص" }} سال / {{ patient.get_gender }}</p>
+                    {% if user|has_group:"Reception,Examiner" %}
+                        <div class="d-flex justify-content-center mt-3">{% patient_tags patient %}</div>
+                    {% endif %}
                 </div>
 
                 <div class="card-body p-5">

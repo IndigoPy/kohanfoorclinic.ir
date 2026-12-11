@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+{% load humanize jformat persian_date %}
+{% block title %}داشبورد CRM{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+<style>
+  .kpi { background:#fff; border:1px solid #e8eaf3; border-radius:16px; padding:1rem 1.2rem; height:100%;
+         box-shadow:0 4px 14px rgba(15,23,42,.04); display:block; color:inherit; }
+  .kpi:hover { color:inherit; box-shadow:0 8px 22px rgba(15,23,42,.09); transform:translateY(-2px); transition:.2s; }
+  .kpi .num { font-size:1.9rem; font-weight:800; line-height:1.2; }
+  .kpi .lbl { color:#64748b; font-size:.85rem; }
+  .dash-card { background:#fff; border:1px solid #e8eaf3; border-radius:16px; box-shadow:0 4px 14px rgba(15,23,42,.04); height:100%; }
+  .dash-card .hd { padding:.85rem 1.1rem; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .dash-row { padding:.65rem 1.1rem; border-bottom:1px dashed #eef2f7; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .dash-row:last-child { border-bottom:0; }
+  .dash-empty { padding:1.6rem 1rem; text-align:center; color:#94a3b8; font-size:.88rem; }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:120px; padding:0 1.1rem; }
+  .bars .b { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; }
+  .bars .b i { display:block; width:100%; background:#6366f1; border-radius:6px 6px 0 0; min-height:0; }
+  .bars .b small { font-size:.62rem; color:#94a3b8; margin-top:4px; white-space:nowrap; }
+  .bars .b span { font-size:.65rem; color:#475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-chart-pie text-primary me-2"></i>داشبورد CRM</h3>
+      <div class="text-muted small">کارهایی که امروز باید انجام شود، در یک نگاه</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'crm:followup-list' %}" class="btn btn-primary"><i class="fas fa-calendar-check me-1"></i> کارتابل پیگیری‌ها</a>
+      <a href="{% url 'crm:funnel' %}" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i> قیف مراجعین</a>
+      <a href="{% url 'crm:reactivation' %}" class="btn btn-outline-primary"><i class="fas fa-rotate me-1"></i> بازفعال‌سازی</a>
+      <a href="{% url 'crm:satisfaction' %}" class="btn btn-outline-primary"><i class="fas fa-star me-1"></i> رضایت مراجعین</a>
+      {% if review_count %}
+      <a href="{% url 'crm:review-queue' %}" class="btn btn-outline-warning">
+        <i class="fas fa-code-branch me-1"></i> نیازمند تعیین تکلیف <span class="badge bg-danger">{{ review_count|persian_digits }}</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- شاخص‌ها -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <a class="kpi" href="{% url 'crm:followup-list' %}?scope=due">
+        <div class="lbl">پیگیری عقب‌افتاده</div>
+        <div class="num {% if fu.overdue %}text-danger{% endif %}">{{ fu.overdue|persian_digits }}</div>
+        <div class="lbl">امروز: {{ fu.today|persian_digits }}</div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a class="kpi" href="{% url 'crm:followup-list' %}?scope=due&assignee=me">
+        <div class="lbl">سررسید شده‌ی مال من</div>
+        <div class="num text-primary">{{ fu.mine_due|persian_digits }}</div>
+        <div class="lbl">شامل بدون مسئول</div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a class="kpi" href="{% url 'crm:followup-list' %}?scope=open&assignee=none">
+        <div class="lbl">پیگیری بدون مسئول</div>
+        <div class="num {% if fu.unassigned %}text-warning{% endif %}">{{ fu.unassigned|persian_digits }}</div>
+        <div class="lbl">از {{ fu.total|persian_digits }} پیگیری باز</div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi">
+        <div class="lbl">مراجع جدید این ماه</div>
+        <div class="num text-success">{{ new_patients|persian_digits }}</div>
+        <div class="lbl">پرونده‌ی تشکیل‌شده</div>
+      </div>
+    </div>
+  </div>
+  <!-- ???? -->
+     <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <a class="kpi" href="{% url 'crm:satisfaction' %}">
+        <div class="lbl">میانگین رضایت (۳۰ روز اخیر)</div>
+        <div class="num {% if sat.avg is not None and sat.avg < 3 %}text-danger{% elif sat.avg is not None and sat.avg < 4 %}text-warning{% else %}text-success{% endif %}">{{ sat.avg_fa|default:"—" }}</div>
+        <div class="lbl">
+          {% if sat.delta is None %}{{ sat.n|persian_digits }} نظر
+          {% elif sat.delta > 0 %}<span class="text-success"><i class="fas fa-arrow-up"></i> {{ sat.delta_fa }}</span> • {{ sat.n|persian_digits }} نظر
+          {% elif sat.delta < 0 %}<span class="text-danger"><i class="fas fa-arrow-down"></i> {{ sat.delta_fa }}</span> • {{ sat.n|persian_digits }} نظر
+          {% else %}{{ sat.n|persian_digits }} نظر{% endif %}
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a class="kpi" href="{% url 'crm:followup-list' %}?scope=open&reason=complaint">
+        <div class="lbl">نارضایتی‌های باز</div>
+        <div class="num {% if sat.open_complaints %}text-danger{% endif %}">{{ sat.open_complaints|persian_digits }}</div>
+        <div class="lbl">نمره‌ی ۱ یا ۲ که پیگیری نشده</div>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi">
+        <div class="lbl">لینک نظرسنجی در انتظار پاسخ</div>
+        <div class="num text-primary">{{ sat.pending_surveys|persian_digits }}</div>
+        <div class="lbl">پیامک شده، هنوز پاسخ نداده‌اند</div>
+      </div>
+    </div>
+  </div>
+  <div class="row g-4 mb-4">
+    <!-- پیگیری‌های سررسید شده -->
+    <div class="col-lg-6">
+      <div class="dash-card">
+        <div class="hd">
+          <strong><i class="fas fa-bell text-warning me-1"></i> پیگیری‌های امروز و عقب‌افتاده</strong>
+          <a href="{% url 'crm:followup-list' %}" class="small">همه</a>
+        </div>
+        {% for f in due_followups %}
+        <div class="dash-row">
+          <div>
+            <a href="{% if f.patient_id %}{% url 'reception:patient-detail' f.patient_id %}{% else %}#{% endif %}" class="fw-bold text-dark">{{ f.display_name }}</a>
+            <div class="small text-muted">{{ f.reason_label }}{% if f.assigned_to %} • {{ f.assigned_to.get_full_name|default:f.assigned_to.username }}{% else %} • بدون مسئول{% endif %}</div>
+          </div>
+          <span class="badge bg-{{ f.due_color }}{% if f.due_color == 'warning' %} text-dark{% endif %}">{{ f.due_label }}</span>
+        </div>
+        {% empty %}<div class="dash-empty"><i class="fas fa-check-circle text-success me-1"></i>پیگیری معوقی ندارید.</div>{% endfor %}
+      </div>
+    </div>
+
+    <!-- تماس بی‌پاسخ -->
+    <div class="col-lg-6">
+      <div class="dash-card">
+        <div class="hd"><strong><i class="fas fa-phone-slash text-danger me-1"></i> تماس بی‌پاسخ (۳ روز اخیر، بدون پاسخ از سمت ما)</strong></div>
+        {% for e in missed_calls %}
+        <div class="dash-row">
+          <div>
+            <a href="{% url 'reception:patient-detail' e.patient_id %}" class="fw-bold text-dark">{{ e.patient.full_name }}</a>
+            <div class="small text-muted">{{ e.occurred_at|jformat:"%m/%d - %H:%M" }}</div>
+          </div>
+          <a href="tel:{{ e.contact_phone|default:e.patient.phone }}" class="btn btn-sm btn-outline-success" dir="ltr">
+            <i class="fas fa-phone me-1"></i>{{ e.contact_phone|default:e.patient.phone }}
+          </a>
+        </div>
+        {% empty %}<div class="dash-empty"><i class="fas fa-check-circle text-success me-1"></i>تماس بی‌پاسخ باقی نمانده است.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- معاینه بدون سفارش -->
+    <div class="col-lg-4">
+      <div class="dash-card">
+        <div class="hd"><strong><i class="fas fa-stethoscope text-primary me-1"></i> معاینه‌ی بدون سفارش</strong></div>
+        {% for e in exams_no_order %}
+        <div class="dash-row">
+          <div>
+            <a href="{% url 'reception:patient-detail' e.patient_id %}" class="fw-bold text-dark">{{ e.patient.full_name }}</a>
+            <div class="small text-muted">{{ e.days_ago|persian_digits }} روز پیش</div>
+          </div>
+          <a href="{% url 'reception:create-order-from-exam' e.id %}" class="btn btn-sm btn-outline-primary">ثبت سفارش</a>
+        </div>
+        {% empty %}<div class="dash-empty">موردی نیست.</div>{% endfor %}
+      </div>
+    </div>
+
+    <!-- آماده تحویل -->
+    <div class="col-lg-4">
+      <div class="dash-card">
+        <div class="hd">
+          <strong><i class="fas fa-box-open text-success me-1"></i> آماده‌ی تحویل</strong>
+          <span class="badge bg-success">{{ ready_total|persian_digits }}</span>
+        </div>
+        {% for o in ready_orders %}
+        <div class="dash-row">
+          <div>
+            <a href="{% url 'reception:patient-detail' o.patient_id %}" class="fw-bold text-dark">{{ o.patient.full_name }}</a>
+            <div class="small text-muted">سفارش #{{ o.id|persian_digits }}</div>
+          </div>
+          <span class="badge {% if o.waiting_days >= 3 %}bg-danger{% else %}bg-light text-dark border{% endif %}">{{ o.waiting_days|persian_digits }} روز منتظر</span>
+        </div>
+        {% empty %}<div class="dash-empty">سفارش آماده‌ای نیست.</div>{% endfor %}
+      </div>
+    </div>
+
+    <!-- مانده تسویه نشده -->
+    <div class="col-lg-4">
+      <div class="dash-card">
+        <div class="hd">
+          <strong><i class="fas fa-wallet text-danger me-1"></i> مانده‌ی تسویه‌نشده</strong>
+          <span class="small text-muted">{{ unpaid_count|persian_digits }} سفارش</span>
+        </div>
+        {% if unpaid_count %}<div class="px-3 pt-2 small text-muted">جمع مانده: <strong class="text-danger">{{ unpaid_sum|floatformat:0|intcomma|persian_digits }}</strong> تومان</div>{% endif %}
+        {% for o in unpaid_orders %}
+        <div class="dash-row">
+          <div>
+            <a href="{% url 'reception:patient-detail' o.patient_id %}" class="fw-bold text-dark">{{ o.patient.full_name }}</a>
+            <div class="small text-muted">سفارش #{{ o.id|persian_digits }}</div>
+          </div>
+          <strong class="text-danger small">{{ o.remaining|floatformat:0|intcomma|persian_digits }}</strong>
+        </div>
+        {% empty %}<div class="dash-empty">مانده‌ای وجود ندارد.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- نوبت‌ها -->
+    <div class="col-lg-6">
+      <div class="dash-card">
+        <div class="hd">
+          <strong><i class="fas fa-calendar-day text-info me-1"></i> نوبت‌ها</strong>
+          <a href="{% url 'appointments:list' %}" class="small">لیست نوبت‌ها</a>
+        </div>
+        <div class="p-3 d-flex flex-wrap gap-2">
+          <span class="badge bg-primary">امروز: {{ appt.today.total|persian_digits }}</span>
+          <span class="badge bg-info text-dark">حاضر: {{ appt.today.waiting|persian_digits }}</span>
+          <span class="badge bg-secondary">انجام‌شده: {{ appt.today.completed|persian_digits }}</span>
+          <span class="badge bg-warning text-dark">عدم حضور امروز: {{ appt.today.no_show|persian_digits }}</span>
+          <span class="badge bg-light text-dark border">عدم حضور ۷ روز اخیر: {{ appt.no_show_week|persian_digits }}</span>
+        </div>
+        <div class="px-3 pb-1 small fw-bold">
+          فردا {{ appt.tomorrow_total|persian_digits }} نوبت دارید
+          {% if appt.tomorrow_no_reminder_count %}<span class="text-danger">— {{ appt.tomorrow_no_reminder_count|persian_digits }} مورد بدون پیامک یادآوری</span>{% endif %}
+        </div>
+        {% for a in appt.tomorrow_no_reminder %}
+        <div class="dash-row">
+          <div>
+            <span class="fw-bold">{{ a.display_name }}</span>
+            <span class="small text-muted ms-2" dir="ltr">{{ a.start_time|time:"H:i" }}</span>
+          </div>
+          <span dir="ltr" class="small text-muted">{{ a.display_phone_1 }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- نمودار -->
+    <div class="col-lg-6">
+      <div class="dash-card">
+        <div class="hd"><strong><i class="fas fa-chart-column text-primary me-1"></i> تماس و پیامک در ۱۴ روز اخیر</strong></div>
+        <div class="bars mt-3 pb-3">
+          {% for s in chart %}
+          <div class="b" title="{{ s.count }}">
+            <span>{{ s.count_fa }}</span>
+            <i style="height:{{ s.pct }}%"></i>
+            <small>{{ s.label }}</small>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- عملکرد -->
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="dash-card">
+        <div class="hd"><strong><i class="fas fa-heart-pulse text-danger me-1"></i> سلامت پیگیری‌ها (۳۰ روز اخیر)</strong></div>
+        <div class="p-3 row text-center g-2">
+          <div class="col-4"><div class="fs-4 fw-bold">{{ health.created|persian_digits }}</div><div class="small text-muted">ساخته‌شده</div></div>
+          <div class="col-4"><div class="fs-4 fw-bold text-success">{{ health.done|persian_digits }}</div><div class="small text-muted">انجام‌شده</div></div>
+          <div class="col-4"><div class="fs-4 fw-bold">{% if health.rate is None %}—{% else %}{{ health.rate|persian_digits }}٪{% endif %}</div><div class="small text-muted">نرخ انجام</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="dash-card">
+        <div class="hd"><strong><i class="fas fa-users text-primary me-1"></i> عملکرد همکاران (۳۰ روز اخیر)</strong></div>
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>همکار</th><th class="text-center">پیگیری انجام‌شده</th><th class="text-center">تماس/یادداشت دستی</th></tr></thead>
+          <tbody>
+            {% for r in team %}
+            <tr><td>{{ r.name }}</td><td class="text-center">{{ r.done|persian_digits }}</td><td class="text-center">{{ r.contacts|persian_digits }}</td></tr>
+            {% empty %}<tr><td colspan="3" class="dash-empty">داده‌ای ثبت نشده است.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -5,6 +5,7 @@ from django.utils.html import format_html
 
 from apps.crm.followups import assignable_users
 from apps.crm.models import FOLLOWUP_REASONS, FollowUp, PatientEvent
+from apps.crm import tags as tag_service  # noqa: E402
 
 register = template.Library()
 _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
@@ -45,3 +46,8 @@ def followup_badge(user):
     return format_html(
         '<span class="badge bg-danger rounded-pill" style="margin-inline-start:auto">{}</span>',
         str(n).translate(_FA))
+
+@register.inclusion_tag('crm/partials/patient_tags.html')
+def patient_tags(patient):
+    """چیپ‌های برچسب + افزودن/حذف، برای هدر پرونده."""
+    return tag_service.tag_context(patient)

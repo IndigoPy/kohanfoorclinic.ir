@@ -3,6 +3,8 @@ import jdatetime
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.core.validators import MaxValueValidator, MinValueValidator
+import secrets
 
 _FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
@@ -26,6 +28,8 @@ EVENT_TYPES = {
     'file_created':       ('تشکیل پرونده',             'file',        'fa-folder-plus',    'success'),
     'file_updated':       ('ویرایش پرونده',            'file',        'fa-folder-open',    'secondary'),
     'document_uploaded':  ('بارگذاری مدرک',            'file',        'fa-file-upload',    'secondary'),
+    'tag_added':          ('افزودن برچسب',             'file',        'fa-tag',            'info'),
+    'tag_removed':        ('حذف برچسب',                'file',        'fa-tag',            'secondary'),
     # بالینی
     'exam_created':       ('ثبت معاینه',               'clinical',    'fa-stethoscope',    'primary'),
     'exam_updated':       ('ویرایش معاینه',            'clinical',    'fa-stethoscope',    'secondary'),
@@ -52,6 +56,7 @@ EVENT_TYPES = {
     'followup_done':      ('انجام پیگیری',             'followup',    'fa-check-circle',   'success'),
     'followup_snoozed':   ('به تعویق افتادن پیگیری',   'followup',    'fa-clock',          'secondary'),
     'followup_cancelled': ('لغو پیگیری',               'followup',    'fa-ban',            'secondary'),
+    'satisfaction_recorded': ('ثبت رضایت‌سنجی',        'followup',    'fa-star',           'warning'),
     # دستی
     'note':               ('یادداشت',                  'note',        'fa-sticky-note',    'warning'),
 }
@@ -198,6 +203,8 @@ FOLLOWUP_REASONS = {
     'satisfaction': 'رضایت‌سنجی پس از تحویل',
     'payment': 'پیگیری تسویه مانده',
     'documents': 'تکمیل مدارک / اطلاعات',
+    'reactivation': 'بازفعال‌سازی مراجع',
+    'complaint': 'پیگیری نارضایتی',
     'other': 'سایر',
 }
 
@@ -322,3 +329,147 @@ class FollowUp(models.Model):
         local = timezone.localtime(self.completed_at)
         d = jdatetime.date.fromgregorian(date=local.date()).strftime('%Y/%m/%d')
         return f'{d} {local.strftime("%H:%M")}'.translate(_FA_DIGITS)
+
+# ═════════════════════════════ قالب پیامک ═════════════════════════════
+
+class MessageTemplate(models.Model):
+    CATEGORY_CHOICES = [
+        ('reminder', 'یادآوری نوبت'),
+        ('change', 'تغییر نوبت'),
+        ('cancel', 'لغو نوبت'),
+        ('delivery', 'تحویل'),
+        ('general', 'عمومی'),
+    ]
+
+    key = models.SlugField(
+        max_length=50, unique=True, verbose_name='کلید',
+        help_text='شناسه‌ی داخلی. قالب «reminder_tomorrow» توسط یادآوری خودکار استفاده می‌شود؛ تغییرش ندهید.')
+    title = models.CharField(max_length=100, verbose_name='عنوان (نمایش در مودال)')
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES,
+                                default='general', verbose_name='دسته')
+    body = models.TextField(
+        verbose_name='متن پیامک',
+        help_text='متغیرها: {name} نام مراجع، {date} تاریخ نوبت، {time} ساعت نوبت، '
+                  '{clinic} نام کلینیک، {type} نوع نوبت')
+    is_active = models.BooleanField(default=True, verbose_name='فعال')
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name='ترتیب نمایش')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'قالب پیامک'
+        verbose_name_plural = 'قالب‌های پیامک'
+        ordering = ['sort_order', 'id']
+
+    def __str__(self):
+        return self.title
+    
+# ═════════════════════════════ برچسب مراجع ═════════════════════════════
+
+class PatientTag(models.Model):
+    name = models.CharField(max_length=40, unique=True, verbose_name='نام برچسب')
+    color = models.CharField(max_length=7, default='#6366f1', verbose_name='رنگ')
+    is_active = models.BooleanField(default=True, verbose_name='فعال')
+    sort_order = models.PositiveSmallIntegerField(default=100, verbose_name='ترتیب')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'برچسب مراجع'
+        verbose_name_plural = 'برچسب‌های مراجع'
+        ordering = ['sort_order', 'name']
+
+    def __str__(self):
+        return self.name
+
+
+class PatientTagAssignment(models.Model):
+    patient = models.ForeignKey('reception.Patient', on_delete=models.CASCADE,
+                                related_name='crm_tags', verbose_name='بیمار')
+    tag = models.ForeignKey(PatientTag, on_delete=models.CASCADE,
+                            related_name='assignments', verbose_name='برچسب')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['patient', 'tag'], name='uniq_patient_tag')]
+
+    def __str__(self):
+        return f'{self.patient_id} ← {self.tag_id}'
+    
+# ═════════════════════════════ رضایت‌سنجی ═════════════════════════════
+
+class SatisfactionResponse(models.Model):
+    CHANNEL_CHOICES = [
+        ('call', 'تماس تلفنی'),
+        ('sms', 'پیامک'),
+        ('in_person', 'حضوری'),
+        ('link', 'لینک نظرسنجی'),
+    ]
+
+    patient = models.ForeignKey(
+        'reception.Patient', on_delete=models.CASCADE,
+        related_name='satisfaction_responses', verbose_name='بیمار')
+    order = models.ForeignKey(
+        'reception.Order', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='satisfaction_responses', verbose_name='سفارش')
+    followup = models.OneToOneField(
+        FollowUp, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='satisfaction', verbose_name='پیگیری')
+    score = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)], verbose_name='نمره (۱ تا ۵)')
+    comment = models.TextField(blank=True, verbose_name='نظر مراجع')
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES,
+                               default='call', verbose_name='کانال')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='ثبت‌کننده')
+    created_at = models.DateTimeField(default=timezone.now, db_index=True, verbose_name='زمان ثبت')
+
+    class Meta:
+        verbose_name = 'نظر رضایت‌سنجی'
+        verbose_name_plural = 'نظرهای رضایت‌سنجی'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.patient_id}: {self.score}/5'
+
+    @property
+    def tone(self):
+        return 'danger' if self.score <= 2 else 'warning' if self.score == 3 else 'success'
+    
+# ═════════════════════════════ لینک نظرسنجی ═════════════════════════════
+
+def generate_survey_token():
+    return secrets.token_urlsafe(24)
+
+
+class SurveyInvite(models.Model):
+    token = models.CharField(max_length=40, unique=True, db_index=True, default=generate_survey_token)
+    patient = models.ForeignKey('reception.Patient', on_delete=models.CASCADE,
+                                related_name='survey_invites', verbose_name='بیمار')
+    order = models.ForeignKey('reception.Order', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='survey_invites', verbose_name='سفارش')
+    followup = models.ForeignKey(FollowUp, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='survey_invites', verbose_name='پیگیری')
+    phone = models.CharField(max_length=20, blank=True, verbose_name='شماره ارسال')
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    expires_at = models.DateTimeField(verbose_name='انقضا')
+    used_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان پاسخ')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name='+')
+
+    class Meta:
+        verbose_name = 'دعوت نظرسنجی'
+        verbose_name_plural = 'دعوت‌های نظرسنجی'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.patient_id} ({self.token[:6]}…)'
+
+    @property
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_usable(self):
+        return self.used_at is None and not self.is_expired

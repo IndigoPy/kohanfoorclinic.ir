@@ -13,8 +13,8 @@ from apps.appointments.models import Appointment
 from apps.core.decorators import group_required
 from apps.reception.models import Patient
 
-from .builders import STAGE_FA
-from .models import PatientEvent
+from ..builders import STAGE_FA
+from ..models import PatientEvent
 
 ACCESS_GROUPS = ('Reception', 'Examiner')
 PAGE_SIZE = 20

@@ -1,6 +1,5 @@
 {% for f in followups %}
-<div class="fu-card fu-{{ f.state }}" data-id="{{ f.id }}" data-title="{{ f.display_name }} — {{ f.reason_label }}">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+<div class="fu-card fu-{{ f.state }}" data-id="{{ f.id }}" data-reason="{{ f.reason }}" data-title="{{ f.display_name }} — {{ f.reason_label }}">  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
     <div class="flex-grow-1">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="badge bg-{{ f.due_color }}{% if f.due_color == 'warning' %} text-dark{% endif %}">
@@ -49,6 +48,11 @@
     {% if f.status == 'open' %}
     <div class="d-flex flex-wrap gap-1 align-items-start">
       <button type="button" class="btn btn-success btn-sm" data-fu-action="complete"><i class="fas fa-check me-1"></i>انجام شد</button>
+      {% if f.reason == 'satisfaction' and f.patient_id %}
+      <button type="button" class="btn btn-outline-primary btn-sm" data-fu-action="survey" title="ارسال لینک نظرسنجی به مراجع">
+        <i class="fas fa-paper-plane me-1"></i>پیامک نظرسنجی
+      </button>
+      {% endif %}
       <div class="dropdown d-inline-block">
         <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="fas fa-clock me-1"></i>تعویق</button>
         <ul class="dropdown-menu">

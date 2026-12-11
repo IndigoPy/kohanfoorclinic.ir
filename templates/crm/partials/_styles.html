@@ -27,4 +27,10 @@
   .fu-tab.active { background:#4f46e5; border-color:#4f46e5; color:#fff; }
   .fu-tab:hover { color:inherit; }
   .fu-tab.active:hover { color:#fff; }
+  .fu-score input { display:none; }
+  .fu-score span { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; border:2px solid #e2e8f0; border-radius:12px; font-weight:800; cursor:pointer; background:#fff; }
+  .fu-score input:checked + span { color:#fff; border-color:transparent; background:#4f46e5; }
+  .fu-score.s1 input:checked + span, .fu-score.s2 input:checked + span { background:#dc2626; }
+  .fu-score.s3 input:checked + span { background:#f59e0b; }
+  .fu-score.s4 input:checked + span, .fu-score.s5 input:checked + span { background:#16a34a; }
 </style>

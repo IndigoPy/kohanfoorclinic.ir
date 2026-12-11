@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% load jformat persian_date %}
+{% block title %}قیف مراجعین{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+<style>
+  .dash-card { background:#fff; border:1px solid #e8eaf3; border-radius:16px; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .dash-card .hd { padding:.85rem 1.1rem; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .fn-row { display:flex; align-items:center; gap:.75rem; padding:.55rem 1.1rem; }
+  .fn-label { width:110px; font-weight:700; flex-shrink:0; }
+  .fn-track { flex:1; background:#f1f5f9; border-radius:10px; height:34px; position:relative; overflow:hidden; }
+  .fn-bar { height:100%; background:linear-gradient(90deg,#6366f1,#8b5cf6); border-radius:10px; min-width:2px; }
+  .fn-bar.last { background:linear-gradient(90deg,#10b981,#34d399); }
+  .fn-num { position:absolute; inset:0; display:flex; align-items:center; padding:0 .8rem; font-weight:800; color:#0f172a; mix-blend-mode:normal; }
+  .fn-meta { width:150px; font-size:.78rem; color:#64748b; flex-shrink:0; text-align:left; }
+  .stuck-chip { border:1px solid #e2e8f0; background:#fff; color:#475569; border-radius:12px; padding:.5rem .9rem; font-size:.85rem; font-weight:600; display:inline-flex; gap:.5rem; align-items:center; }
+  .stuck-chip.active { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+  .stuck-chip:hover { color:inherit; background:#eef2ff; }
+  .stuck-chip.active:hover { color:#fff; background:#4f46e5; }
+  @media (max-width:768px){ .fn-meta{display:none} .fn-label{width:80px;font-size:.8rem} }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-filter text-primary me-2"></i>قیف مراجعین</h3>
+      <div class="text-muted small">مسیر مراجع از نوبت تا تحویل و جایی که ریزش اتفاق می‌افتد</div>
+    </div>
+    <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-right me-1"></i> داشبورد CRM</a>
+  </div>
+
+  <form method="get" class="dash-card p-3 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      {% for label, d in presets %}<a class="stuck-chip" href="?days={{ d }}">{{ label }}</a>{% endfor %}
+    </div>
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="from">از تاریخ</label>
+        <input type="text" id="from" name="from" class="form-control" dir="ltr" value="{{ from_jalali }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="to">تا تاریخ</label>
+        <input type="text" id="to" name="to" class="form-control" dir="ltr" value="{{ to_jalali }}"></div>
+      <div class="col-12 col-md-3"><button class="btn btn-primary w-100"><i class="fas fa-check me-1"></i> نمایش</button></div>
+    </div>
+  </form>
+
+  <!-- قیف نوبت -->
+  <div class="dash-card mb-4">
+    <div class="hd"><strong><i class="fas fa-calendar-check text-info me-1"></i> نوبت‌های «بیمار جدید» در بازه</strong></div>
+    <div class="p-3 row text-center g-3">
+      <div class="col-6 col-md"><div class="fs-3 fw-bold">{{ appt.total|persian_digits }}</div><div class="small text-muted">نوبت ثبت‌شده</div></div>
+      <div class="col-6 col-md"><div class="fs-3 fw-bold text-success">{{ appt.attended|persian_digits }}</div><div class="small text-muted">حاضر شدند</div></div>
+      <div class="col-6 col-md"><div class="fs-3 fw-bold text-warning">{{ appt.no_show|persian_digits }}</div><div class="small text-muted">عدم حضور</div></div>
+      <div class="col-6 col-md"><div class="fs-3 fw-bold text-secondary">{{ appt.canceled|persian_digits }}</div><div class="small text-muted">لغو / جابه‌جا</div></div>
+      <div class="col-6 col-md"><div class="fs-3 fw-bold text-primary">{{ appt.pending|persian_digits }}</div><div class="small text-muted">در انتظار (آینده)</div></div>
+      <div class="col-12 col-md">
+        <div class="fs-3 fw-bold">{% if appt.show_rate is None %}—{% else %}{{ appt.show_rate|persian_digits }}٪{% endif %}</div>
+        <div class="small text-muted">نرخ حضور (از نوبت‌های تعیین‌تکلیف‌شده)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- قیف پرونده -->
+  <div class="dash-card mb-4">
+    <div class="hd">
+      <strong><i class="fas fa-filter text-primary me-1"></i> مسیر پرونده‌های پذیرش‌شده در بازه ({{ funnel.total|persian_digits }} پرونده)</strong>
+      {% if funnel.overall is not None %}<span class="badge bg-success">تبدیل کلی تا تحویل: {{ funnel.overall|persian_digits }}٪</span>{% endif %}
+    </div>
+    {% for r in funnel.rows %}
+    <div class="fn-row">
+      <div class="fn-label">{{ r.label }}</div>
+      <div class="fn-track">
+        <div class="fn-bar {% if forloop.last %}last{% endif %}" style="width:{{ r.pct_total }}%"></div>
+        <div class="fn-num">{{ r.count_fa }} <span class="ms-2 small text-muted fw-normal">({{ r.pct_total_fa }}٪ از کل)</span></div>
+      </div>
+      <div class="fn-meta">
+        {% if r.step_pct is not None %}
+          {{ r.step_pct_fa }}٪ از مرحله‌ی قبل
+          {% if r.lost %}<br><span class="text-danger">{{ r.lost_fa }} نفر ریزش</span>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if funnel.direct_orders %}
+    <div class="px-3 pb-3 small text-muted">
+      <i class="fas fa-info-circle me-1"></i>
+      {{ funnel.direct_orders|persian_digits }} پرونده‌ی دیگر در همین بازه سفارش مستقیم (بدون معاینه) دارند و در قیف بالا نیامده‌اند.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- گیرکرده‌ها -->
+  <div class="dash-card mb-4">
+    <div class="hd"><strong><i class="fas fa-user-clock text-warning me-1"></i> کجا گیر کرده‌اند؟ (برای پیگیری)</strong></div>
+    <div class="p-3 d-flex flex-wrap gap-2">
+      {% for s in stuck %}
+      <a class="stuck-chip {% if s.key == stuck_key %}active{% endif %}"
+         href="?from={{ from_jalali }}&to={{ to_jalali }}&stuck={{ s.key }}#stuck-list">
+        {{ s.label }} <span class="badge bg-light text-dark">{{ s.count_fa }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    {% if stuck_key %}
+    <div id="stuck-list" class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>مراجع</th><th>پرونده</th><th>تلفن</th><th>تاریخ پذیرش</th></tr></thead>
+        <tbody>
+          {% for p in stuck_patients %}
+          <tr>
+            <td><a href="{% url 'reception:patient-detail' p.id %}" class="fw-bold text-dark">{{ p.full_name }}</a></td>
+            <td class="text-muted small">{{ p.case_number }}</td>
+            <td dir="ltr" class="text-end">{% if p.phone %}<a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% else %}—{% endif %}</td>
+            <td class="small">{{ p.admission_date|jformat:"%Y/%m/%d" }}</td>
+          </tr>
+          {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">موردی نیست.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      <div class="px-3 py-2 small text-muted">حداکثر ۵۰ مورد آخر نمایش داده می‌شود: «{{ stuck_label }}»</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- معرف‌ها -->
+  <div class="dash-card">
+    <div class="hd"><strong><i class="fas fa-user-tag text-primary me-1"></i> منبع پرونده‌ها بر اساس معرف ثبت‌شده</strong></div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light"><tr><th>معرف</th><th class="text-center">پرونده</th><th class="text-center">به سفارش رسید</th><th class="text-center">تحویل شد</th><th class="text-center">نرخ سفارش</th></tr></thead>
+        <tbody>
+          {% for r in referrers %}
+          <tr>
+            <td>{{ r.name }}</td>
+            <td class="text-center">{{ r.total|persian_digits }}</td>
+            <td class="text-center">{{ r.ordered|persian_digits }}</td>
+            <td class="text-center">{{ r.delivered|persian_digits }}</td>
+            <td class="text-center"><span class="badge {% if r.rate >= 50 %}bg-success{% elif r.rate >= 25 %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">{{ r.rate|persian_digits }}٪</span></td>
+          </tr>
+          {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">داده‌ای در این بازه نیست.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

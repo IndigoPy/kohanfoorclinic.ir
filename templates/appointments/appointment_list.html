@@ -594,14 +594,9 @@
                 <form id="smsForm">
                     <input type="hidden" id="smsAppointmentId" name="appointment_id">
                     
-                    <!-- پیام‌های آماده (در آینده از دیتابیس خوانده می‌شود) -->
                     <div class="mb-3">
                         <label class="form-label small fw-bold">پیام‌های آماده:</label>
-                        <div class="d-flex flex-wrap gap-2">
-                            <span class="badge bg-light text-dark border cursor-pointer sms-template" style="cursor: pointer;">یادآوری نوبت فردا</span>
-                            <span class="badge bg-light text-dark border cursor-pointer sms-template" style="cursor: pointer;">تغییر ساعت حضور</span>
-                            <span class="badge bg-light text-dark border cursor-pointer sms-template" style="cursor: pointer;">لغو نوبت</span>
-                        </div>
+                        <div id="smsTemplates" class="d-flex flex-wrap gap-2"></div>
                     </div>
 
                     <!-- متن پیام -->
@@ -1131,6 +1126,7 @@ $(document).ready(function () {
         const phone2 = ($b.data('phone2') || '').toString().trim();
 
         $('#smsAppointmentId').val($b.data('id'));
+        loadSmsTemplates($b.data('id'));
         $('#smsMessageText').val('');
         $('#phoneError').addClass('d-none');
 
@@ -1157,19 +1153,28 @@ $(document).ready(function () {
         $('#smsModal').modal('show');
     });
 
-    // قالب‌های پیام با جایگذاری نام، تاریخ و ساعت
-    const SMS_TEMPLATES = {
-        'یادآوری نوبت فردا': c =>
-            `${c.name} عزیز، یادآوری می‌شود نوبت شما فردا ساعت ${c.time} در کلینیک کهن ثبت شده است.`,
-        'تغییر ساعت حضور': c =>
-            `${c.name} عزیز، لطفاً یک ساعت زودتر از زمان مقرر (${c.time}) در کلینیک حضور یابید.`,
-        'لغو نوبت': c =>
-            `${c.name} عزیز، نوبت ${c.date} شما به دلیل مشکلات پیش‌بینی‌نشده لغو گردید. برای دریافت نوبت جدید با کلینیک تماس بگیرید.`
-    };
+    const smsTemplatesUrl = "{% url 'crm:sms-templates' %}";
+
+    function loadSmsTemplates(appointmentId) {
+        const $box = $('#smsTemplates').html('<span class="text-muted small">در حال دریافت...</span>');
+        $.getJSON(smsTemplatesUrl, { appointment: appointmentId })
+            .done(function (res) {
+                $box.empty();
+                (res.templates || []).forEach(function (t) {
+                    $('<span class="badge bg-light text-dark border sms-template" style="cursor:pointer"></span>')
+                        .text(t.title).data('text', t.text).appendTo($box);
+                });
+                if (!$box.children().length) {
+                    $box.html('<span class="text-muted small">قالبی تعریف نشده است.</span>');
+                }
+            })
+            .fail(function () {
+                $box.html('<span class="text-danger small">خطا در دریافت قالب‌ها.</span>');
+            });
+    }
 
     $(document).on('click', '.sms-template', function () {
-        const build = SMS_TEMPLATES[$(this).text().trim()];
-        if (build) $('#smsMessageText').val(build(smsContext));
+        $('#smsMessageText').val($(this).data('text')).trigger('focus');
     });
 
     // ارسال پیامک

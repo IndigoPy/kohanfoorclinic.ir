@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import FOLLOWUP_REASONS, FollowUp
+from .models import FOLLOWUP_REASONS, FollowUp, SatisfactionResponse
 from .services import log_event
 
 _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
@@ -94,13 +94,53 @@ def _close(fu, status, user, note):
     fu.completed_by = user if (user and getattr(user, 'is_authenticated', False)) else None
     fu.save(update_fields=['status', 'result_note', 'completed_at', 'completed_by'])
 
+LOW_SCORE = 2
+_CHANNELS = dict(SatisfactionResponse.CHANNEL_CHOICES)
+
+
+def _clean_satisfaction(fu, data):
+    """None اگر نمره‌ای ثبت نشده یا پیگیری از نوع رضایت‌سنجی نیست؛ وگرنه دیکشنری معتبر."""
+    if not data or fu.reason != 'satisfaction':
+        return None
+    raw = str(data.get('score') or '').strip()
+    if not raw:
+        return None
+    try:
+        score = int(raw)
+    except ValueError:
+        raise FollowUpError('نمره معتبر نیست.')
+    if not 1 <= score <= 5:
+        raise FollowUpError('نمره باید بین ۱ تا ۵ باشد.')
+    if fu.patient_id is None:
+        raise FollowUpError('این پیگیری به پرونده وصل نیست و نمره قابل ثبت نیست.')
+    channel = data.get('channel') if data.get('channel') in _CHANNELS else 'call'
+    return {'score': score, 'channel': channel, 'comment': (data.get('comment') or '').strip()[:1000]}
+
+
+def _record_satisfaction(fu, data, user):
+    resp = SatisfactionResponse.objects.create(
+        patient=fu.patient, order=fu.order, followup=fu, score=data['score'],
+        comment=data['comment'], channel=data['channel'],
+        created_by=user if (user and getattr(user, 'is_authenticated', False)) else None)
+    _log(fu, 'satisfaction_recorded', user,
+         f'رضایت‌سنجی: {data["score"]} از ۵'.translate(_FA), data['comment'])
+    if data['score'] <= LOW_SCORE:
+        create_followup(
+            reason='complaint', due_date=timezone.localdate(), patient=fu.patient, user=user,
+            order=fu.order, priority=FollowUp.PRIORITY_HIGH, source=FollowUp.SOURCE_AUTO,
+            auto_key=f'low_score:{fu.pk}',
+            description=f'مراجع در رضایت‌سنجی نمره‌ی {data["score"]} از ۵ داد.'.translate(_FA)
+                        + (f'\nنظر مراجع: {data["comment"]}' if data['comment'] else ''))
+    return resp
 
 @transaction.atomic
-def complete_followup(pk, *, user, result_note='', next_due=None, next_reason=None):
+def complete_followup(pk, *, user, result_note='', next_due=None, next_reason=None,
+                      satisfaction=None):
     """بستن پیگیری با نتیجه؛ در صورت نیاز پیگیری بعدی را همان‌جا می‌سازد. -> (fu, next_fu|None)"""
     fu = _lock_open(pk)
     if next_due is not None and next_due < timezone.localdate():
         raise FollowUpError('تاریخ پیگیری بعدی نباید گذشته باشد.')
+    score_data = _clean_satisfaction(fu, satisfaction)      # قبل از بستن اعتبارسنجی می‌شود
     _close(fu, FollowUp.STATUS_DONE, user, result_note)
 
     nxt = None
@@ -111,7 +151,12 @@ def complete_followup(pk, *, user, result_note='', next_due=None, next_reason=No
             priority=fu.priority, appointment=fu.appointment, order=fu.order,
             contact_name=fu.contact_name, contact_phone=fu.contact_phone)
 
+    if score_data:
+        _record_satisfaction(fu, score_data, user)
+
     lines = [fu.result_note] if fu.result_note else []
+    if score_data:
+        lines.insert(0, f'نمره‌ی رضایت: {score_data["score"]} از ۵'.translate(_FA))
     if nxt:
         lines.append(f'پیگیری بعدی: {nxt.reason_label} — {_j(nxt.due_date)}')
     _log(fu, 'followup_done', user, f'پیگیری انجام شد: {fu.reason_label}', '\n'.join(lines))

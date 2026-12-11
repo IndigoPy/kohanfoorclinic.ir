@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% load jformat persian_date %}
+{% block title %}رضایت مراجعین{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+<style>
+  .dash-card { background:#fff; border:1px solid #e8eaf3; border-radius:16px; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .dash-card .hd { padding:.85rem 1.1rem; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .kpi { background:#fff; border:1px solid #e8eaf3; border-radius:16px; padding:1rem 1.2rem; height:100%; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .kpi .num { font-size:1.8rem; font-weight:800; line-height:1.2; }
+  .kpi .lbl { color:#64748b; font-size:.82rem; }
+  .ra-chip { border:1px solid #e2e8f0; background:#fff; color:#475569; border-radius:12px; padding:.4rem .9rem; font-size:.85rem; font-weight:600; }
+  .ra-chip:hover { background:#eef2ff; color:inherit; }
+  .dist-row { display:flex; align-items:center; gap:.7rem; padding:.35rem 1.1rem; }
+  .dist-track { flex:1; background:#f1f5f9; border-radius:8px; height:22px; overflow:hidden; }
+  .dist-bar { height:100%; border-radius:8px; }
+  .bars { display:flex; align-items:flex-end; gap:8px; height:140px; padding:0 1.1rem; }
+  .bars .b { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; min-width:0; }
+  .bars .b i { display:block; width:100%; background:#f59e0b; border-radius:6px 6px 0 0; }
+  .bars .b small { font-size:.62rem; color:#94a3b8; margin-top:4px; white-space:nowrap; }
+  .bars .b span { font-size:.68rem; color:#475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-star text-warning me-2"></i>رضایت مراجعین</h3>
+      <div class="text-muted small">نمره‌هایی که هنگام بستن پیگیری «رضایت‌سنجی» ثبت می‌شود</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="?from={{ from_jalali }}&to={{ to_jalali }}&export=csv" class="btn btn-outline-success"><i class="fas fa-file-csv me-1"></i> CSV</a>
+      <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-right me-1"></i> داشبورد CRM</a>
+    </div>
+  </div>
+
+  <form method="get" class="dash-card p-3 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      {% for label, d in presets %}<a class="ra-chip" href="?days={{ d }}">{{ label }}</a>{% endfor %}
+    </div>
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="from">از تاریخ</label>
+        <input type="text" id="from" name="from" class="form-control" dir="ltr" value="{{ from_jalali }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1" for="to">تا تاریخ</label>
+        <input type="text" id="to" name="to" class="form-control" dir="ltr" value="{{ to_jalali }}"></div>
+      <div class="col-12 col-md-3"><button class="btn btn-primary w-100"><i class="fas fa-check me-1"></i> نمایش</button></div>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="kpi">
+      <div class="lbl">میانگین نمره (از ۵)</div>
+      <div class="num {% if avg is not None and avg < 3 %}text-danger{% elif avg is not None and avg < 4 %}text-warning{% else %}text-success{% endif %}">{{ avg_fa|default:"—" }}</div>
+      <div class="lbl">
+        {% if delta is None %}مقایسه‌ای با دوره‌ی قبل نیست
+        {% elif delta > 0 %}<span class="text-success"><i class="fas fa-arrow-up"></i> {{ delta_fa }} نسبت به دوره‌ی قبل</span>
+        {% elif delta < 0 %}<span class="text-danger"><i class="fas fa-arrow-down"></i> {{ delta_fa }} نسبت به دوره‌ی قبل</span>
+        {% else %}بدون تغییر نسبت به دوره‌ی قبل{% endif %}
+      </div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="lbl">تعداد نظر ثبت‌شده</div>
+      <div class="num">{{ n|persian_digits }}</div>
+      <div class="lbl">{% if positive_pct is not None %}{{ positive_pct|persian_digits }}٪ راضی، {{ negative_pct|persian_digits }}٪ ناراضی{% else %}—{% endif %}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="lbl">نرخ پاسخ</div>
+      <div class="num">{% if response_rate is None %}—{% else %}{{ response_rate|persian_digits }}٪{% endif %}</div>
+      <div class="lbl">{{ scored|persian_digits }} نمره از {{ closed_total|persian_digits }} پیگیری بسته‌شده</div></div></div>
+    <div class="col-6 col-lg-3"><a class="kpi d-block text-decoration-none text-dark" href="{% url 'crm:followup-list' %}?scope=open&reason=satisfaction">
+      <div class="lbl">رضایت‌سنجی در انتظار</div>
+      <div class="num text-primary">{{ open_count|persian_digits }}</div>
+      <div class="lbl">پیگیری باز</div></a></div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <div class="dash-card h-100">
+        <div class="hd"><strong><i class="fas fa-chart-bar text-primary me-1"></i> توزیع نمره‌ها</strong></div>
+        <div class="py-2">
+          {% for r in distribution %}
+          <div class="dist-row">
+            <div style="width:34px" class="fw-bold">{{ r.score|persian_digits }} ★</div>
+            <div class="dist-track"><div class="dist-bar" style="width:{{ r.pct }}%;background:{% if r.score <= 2 %}#dc2626{% elif r.score == 3 %}#f59e0b{% else %}#16a34a{% endif %}"></div></div>
+            <div style="width:80px" class="small text-muted text-start">{{ r.count|persian_digits }} ({{ r.pct|persian_digits }}٪)</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="dash-card h-100">
+        <div class="hd"><strong><i class="fas fa-chart-column text-warning me-1"></i> روند میانگین ماهانه</strong></div>
+        {% if trend %}
+        <div class="bars my-3">
+          {% for t in trend %}
+          <div class="b" title="{{ t.n }} نظر"><span>{{ t.avg_fa }}</span><i style="height:{{ t.pct }}%"></i><small>{{ t.label }}</small></div>
+          {% endfor %}
+        </div>
+        {% else %}<div class="text-center text-muted py-5">داده‌ای نیست.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="dash-card h-100">
+        <div class="hd"><strong><i class="fas fa-cube text-info me-1"></i> میانگین به تفکیک خدمت (ضعیف‌ترین اول)</strong></div>
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>خدمت</th><th class="text-center">تعداد نظر</th><th class="text-center">میانگین</th></tr></thead>
+          <tbody>
+            {% for s in by_service %}
+            <tr><td>{{ s.name }}</td><td class="text-center">{{ s.n|persian_digits }}</td>
+                <td class="text-center"><span class="badge {% if s.avg < 3 %}bg-danger{% elif s.avg < 4 %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ s.avg_fa }}</span></td></tr>
+            {% empty %}<tr><td colspan="3" class="text-center text-muted py-4">داده‌ای نیست.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        <div class="px-3 py-2 small text-muted">اگر سفارشی چند خدمت داشته باشد، نمره برای هر خدمتِ آن سفارش حساب می‌شود.</div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="dash-card h-100">
+        <div class="hd"><strong><i class="fas fa-triangle-exclamation text-danger me-1"></i> نمره‌های پایین (۱ و ۲)</strong></div>
+        {% for r in low %}
+        <div class="px-3 py-2 border-bottom">
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="{% url 'reception:patient-detail' r.patient_id %}" class="fw-bold text-dark">{{ r.patient.full_name }}</a>
+            <span><span class="badge bg-danger">{{ r.score|persian_digits }} ★</span>
+              <span class="small text-muted ms-1">{{ r.created_at|jformat:"%Y/%m/%d" }}</span></span>
+          </div>
+          {% if r.comment %}<div class="small text-muted mt-1">{{ r.comment }}</div>{% endif %}
+        </div>
+        {% empty %}<div class="text-center text-muted py-4"><i class="fas fa-check-circle text-success me-1"></i>نمره‌ی پایینی ثبت نشده است.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-card">
+    <div class="hd"><strong><i class="fas fa-comments text-primary me-1"></i> نظرهای اخیر مراجعین</strong></div>
+    {% for r in comments %}
+    <div class="px-3 py-2 border-bottom">
+      <div class="d-flex justify-content-between">
+        <a href="{% url 'reception:patient-detail' r.patient_id %}" class="fw-bold text-dark">{{ r.patient.full_name }}</a>
+        <span><span class="badge bg-{{ r.tone }}{% if r.tone == 'warning' %} text-dark{% endif %}">{{ r.score|persian_digits }} ★</span>
+          <span class="small text-muted ms-1">{{ r.get_channel_display }} • {{ r.created_at|jformat:"%Y/%m/%d" }}</span></span>
+      </div>
+      <div class="small mt-1">{{ r.comment }}</div>
+    </div>
+    {% empty %}<div class="text-center text-muted py-4">نظر متنی ثبت نشده است.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% load jformat persian_date %}
+{% block title %}بازفعال‌سازی مراجعین{% endblock %}
+
+{% block extra_head %}
+{% include "crm/partials/_styles.html" %}
+<style>
+  .dash-card { background:#fff; border:1px solid #e8eaf3; border-radius:16px; box-shadow:0 4px 14px rgba(15,23,42,.04); }
+  .dash-card .hd { padding:.85rem 1.1rem; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  .ra-chip { border:1px solid #e2e8f0; background:#fff; color:#475569; border-radius:12px; padding:.4rem .9rem; font-size:.85rem; font-weight:600; }
+  .ra-chip.active { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+  .ra-chip:hover { background:#eef2ff; color:inherit; }
+  .ra-chip.active:hover { background:#4f46e5; color:#fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="raRoot" class="py-3" dir="rtl">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-rotate text-primary me-2"></i>بازفعال‌سازی مراجعین</h3>
+      <div class="text-muted small">
+        مراجعینی که مدتی برنگشته‌اند و نوبت آینده، پیگیری باز، سفارش در جریان یا تماس اخیر ندارند
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="?{{ qs }}{% if qs %}&{% endif %}export=csv" class="btn btn-outline-success"><i class="fas fa-file-csv me-1"></i> CSV</a>
+      <a href="{% url 'crm:dashboard' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-right me-1"></i> داشبورد CRM</a>
+    </div>
+  </div>
+
+  <form method="get" class="dash-card p-3 mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small mb-1">مدت دوری از کلینیک</label>
+        <select name="days" class="form-select">
+          {% for d, label in day_presets %}<option value="{{ d }}" {% if d == days %}selected{% endif %}>بیش از {{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1">گروه</label>
+        <select name="segment" class="form-select">
+          {% for key, label in segments %}<option value="{{ key }}" {% if key == segment %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1">برچسب</label>
+        <select name="tag" class="form-select">
+          <option value="">همه</option>
+          {% for t in tags %}<option value="{{ t.id }}" {% if t.id == tag_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-search me-1"></i> نمایش</button></div>
+    </div>
+  </form>
+
+  <div class="dash-card mb-4">
+    <div class="hd">
+      <strong>{{ total|persian_digits }} مراجع{% if total >= 500 %} (حداکثر ۵۰۰ مورد نمایش داده می‌شود){% endif %}</strong>
+      <span class="small text-muted">انتخاب «همه» فقط ردیف‌های همین صفحه را انتخاب می‌کند</span>
+    </div>
+
+    <form id="raBulk" class="p-3 border-bottom bg-light" autocomplete="off">
+      {% csrf_token %}
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">سررسید</label>
+          <select name="due_in_days" class="form-select form-select-sm">
+            <option value="0">امروز</option><option value="1" selected>فردا</option>
+            <option value="3">۳ روز دیگر</option><option value="7">یک هفته دیگر</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">مسئول</label>
+          <select name="assigned_to" class="form-select form-select-sm">
+            <option value="">بدون مسئول</option>
+            {% for u in users %}<option value="{{ u.id }}" {% if u.id == request.user.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small mb-1">توضیحات</label>
+          <input type="text" name="description" class="form-control form-control-sm" maxlength="300"
+                 value="بازفعال‌سازی: مدتی است مراجعه نکرده‌اند.">
+        </div>
+        <div class="col-12 col-md-3 d-grid">
+          <button type="submit" class="btn btn-success btn-sm" id="raSubmit">
+            <i class="fas fa-bell me-1"></i> ساخت پیگیری برای <span id="raCount">۰</span> مراجع
+          </button>
+        </div>
+      </div>
+      <div id="raMsg" class="small mt-2 d-none"></div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:40px"><input type="checkbox" class="form-check-input" id="raAll"></th>
+            <th>مراجع</th><th>برچسب‌ها</th><th>تلفن</th><th>آخرین مراجعه</th><th class="text-center">دوری</th><th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in page_obj %}
+          <tr>
+            <td><input type="checkbox" class="form-check-input ra-pick" value="{{ p.id }}"></td>
+            <td>
+              <a href="{% url 'reception:patient-detail' p.id %}" class="fw-bold text-dark">{{ p.full_name }}</a>
+              <div class="small text-muted">{{ p.case_number }}</div>
+            </td>
+            <td>{% for a in p.crm_tags.all %}<span class="badge rounded-pill" style="background:{{ a.tag.color }}">{{ a.tag.name }}</span> {% endfor %}</td>
+            <td dir="ltr" class="text-end">{% if p.phone %}<a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% else %}—{% endif %}</td>
+            <td class="small">{{ p.last_visit_j|persian_digits }}</td>
+            <td class="text-center"><span class="badge bg-light text-dark border">{{ p.idle_days|persian_digits }} روز</span></td>
+            <td>{% if p.has_delivered %}<span class="badge bg-success">تحویل گرفته</span>{% else %}<span class="badge bg-secondary">بدون تحویل</span>{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="text-center text-muted py-5"><i class="fas fa-check-circle text-success me-1"></i>مراجعِ برنگشته‌ای با این فیلتر نیست.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="p-3"><ul class="pagination justify-content-center mb-0">
+      {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page_obj.previous_page_number }}">قبلی</a></li>{% endif %}
+      <li class="page-item active"><span class="page-link">{{ page_obj.number|persian_digits }} از {{ page_obj.paginator.num_pages|persian_digits }}</span></li>
+      {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?{% if qs %}{{ qs }}&{% endif %}page={{ page_obj.next_page_number }}">بعدی</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const root = document.getElementById('raRoot');
+  const form = document.getElementById('raBulk');
+  const msg = document.getElementById('raMsg');
+  const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const toFa = n => String(n).replace(/\d/g, d => FA[d]);
+  const picks = () => [...root.querySelectorAll('.ra-pick')];
+
+  function sync() { document.getElementById('raCount').textContent = toFa(picks().filter(b => b.checked).length); }
+  root.addEventListener('change', function (e) {
+    if (e.target.id === 'raAll') picks().forEach(b => b.checked = e.target.checked);
+    if (e.target.id === 'raAll' || e.target.classList.contains('ra-pick')) sync();
+  });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const ids = picks().filter(b => b.checked).map(b => b.value);
+    msg.className = 'small mt-2 d-none';
+    if (!ids.length) { msg.textContent = 'حداقل یک مراجع را انتخاب کنید.'; msg.className = 'small mt-2 text-danger'; return; }
+    const fd = new FormData(form);
+    fd.append('reason', 'reactivation');
+    ids.forEach(id => fd.append('patient_ids', id));
+    const btn = document.getElementById('raSubmit');
+    btn.disabled = true;
+    try {
+      const r = await fetch("{% url 'crm:reactivation-bulk' %}", {
+        method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || 'ثبت ناموفق بود.');
+      msg.textContent = `${toFa(d.created)} پیگیری ساخته شد` + (d.skipped ? `، ${toFa(d.skipped)} مورد پیگیری باز داشت و رد شد.` : '.');
+      msg.className = 'small mt-2 text-success';
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      msg.textContent = err.message; msg.className = 'small mt-2 text-danger';
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

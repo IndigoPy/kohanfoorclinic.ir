@@ -367,6 +367,10 @@
                     value="{{ search_query|default:'' }}">
                 <i class="fas fa-search search-icon"></i>
             </div>
+            <select id="tag-filter" class="form-select mt-2">
+                <option value="">همه برچسب‌ها</option>
+                {% for t in all_tags %}<option value="{{ t.id }}" {% if tag_id == t.id|stringformat:'s' %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+            </select>
         </div>
     </div>
 
@@ -419,27 +423,25 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     // ─── لاجیک جستجوی زنده ───
+    const tagSelect = document.getElementById('tag-filter');
+    function buildUrl() {
+        const p = new URLSearchParams();
+        const q = searchInput ? searchInput.value.trim() : '';
+        if (q) p.set('q', q);
+        if (tagSelect && tagSelect.value) p.set('tag', tagSelect.value);
+        const s = p.toString();
+        return s ? `?${s}` : window.location.pathname;
+    }
+
     if (searchInput) {
         let debounceTimer;
-        const searchForm = searchInput.closest('form');
-        
-        if (searchForm) {
-            searchForm.addEventListener('submit', function(e) {
-                e.preventDefault(); // جلوگیری از رفرش هنگام زدن دکمه اینتر
-            });
-        }
-
         searchInput.addEventListener('input', function() {
             clearTimeout(debounceTimer);
-            const query = this.value.trim();
-
-            debounceTimer = setTimeout(() => {
-                const url = query ? `?q=${encodeURIComponent(query)}` : window.location.pathname;
-                fetchPatientsData(url);
-            }, 300); 
+            debounceTimer = setTimeout(() => fetchPatientsData(buildUrl()), 300);
         });
-    } else {
-        console.warn("اینپوت جستجو با آیدی 'live-search' پیدا نشد.");
+    }
+    if (tagSelect) {
+        tagSelect.addEventListener('change', () => fetchPatientsData(buildUrl()));
     }
 
     // ─── لاجیک صفحه‌بندی ───

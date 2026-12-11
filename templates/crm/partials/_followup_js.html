@@ -114,6 +114,7 @@ window.CrmFU = (function () {
       if (act === 'complete') {
         resetForm(completeForm);
         completeForm.dataset.id = id;
+        document.getElementById('fuScoreBlock').classList.toggle('d-none', card.dataset.reason !== 'satisfaction');
         document.getElementById('fuCompleteTitle').textContent = card.dataset.title || '';
         modal(completeEl).show();
       } else if (act === 'snooze') {
@@ -126,6 +127,10 @@ window.CrmFU = (function () {
         const fd = new FormData(); fd.append('note', note);
         const res = await send(actionUrl(id, 'cancel'), fd);
         res.ok ? onChange() : alert(res.error);
+      } else if (act === 'survey') {
+        if (!confirm('پیامک لینک نظرسنجی برای مراجع ارسال شود؟')) return;
+        const res = await send(actionUrl(id, 'survey'), new FormData());
+        if (res.ok) { alert('پیامک در صف ارسال قرار گرفت.'); onChange(); } else alert(res.error);
       }
     });
 

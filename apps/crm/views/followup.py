@@ -1,7 +1,7 @@
 # apps/crm/followup_views.py
 import logging
 from datetime import timedelta
-
+from .. import surveys
 import jdatetime
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
@@ -16,12 +16,10 @@ from django.views.decorators.http import require_POST
 from apps.core.decorators import group_required
 from apps.reception.models import Patient
 from apps.reception.utils import normalize_digits
-
-from . import followups as fu_service
-from . import rules
-from .followups import FollowUpError, assignable_users
-from .models import FOLLOWUP_REASONS, FollowUp, PatientEvent
-
+from .. import followups as fu_service
+from .. import rules
+from ..followups import FollowUpError, assignable_users
+from ..models import FOLLOWUP_REASONS, FollowUp, PatientEvent
 logger = logging.getLogger(__name__)
 ACCESS_GROUPS = ('Reception', 'Examiner')
 PAGE_SIZE = 25
@@ -92,9 +90,17 @@ def followup_action(request, pk, action):
     try:
         if action == 'complete':
             next_due = _parse_due(request.POST, 'next_')
+            satisfaction = None
+            if request.POST.get('score'):
+                satisfaction = {
+                    'score': request.POST.get('score'),
+                    'channel': request.POST.get('channel', ''),
+                    'comment': request.POST.get('score_comment', ''),
+                }
             fu_service.complete_followup(
                 pk, user=request.user, result_note=request.POST.get('result_note', ''),
-                next_due=next_due, next_reason=request.POST.get('next_reason', ''))
+                next_due=next_due, next_reason=request.POST.get('next_reason', ''),
+                satisfaction=satisfaction)
         elif action == 'snooze':
             new_due = _parse_due(request.POST)
             if new_due is None:
@@ -102,6 +108,11 @@ def followup_action(request, pk, action):
             fu_service.snooze_followup(pk, user=request.user, new_due=new_due)
         elif action == 'cancel':
             fu_service.cancel_followup(pk, user=request.user, note=request.POST.get('note', ''))
+        elif action == 'survey':
+            fu = FollowUp.objects.select_related('patient').filter(pk=pk).first()
+            if fu is None:
+                raise FollowUpError('این پیگیری پیدا نشد.')
+            surveys.send_invite(fu, user=request.user)
         else:
             return _err('عملیات نامعتبر است.', 404)
     except FollowUpError as exc:

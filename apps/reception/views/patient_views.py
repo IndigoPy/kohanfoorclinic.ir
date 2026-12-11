@@ -5,6 +5,8 @@ from django.contrib import messages
 from django.db.models import Count, Q, Prefetch, Sum, Value
 from django.core.paginator import Paginator
 
+from apps.crm.models import PatientTag
+
 from ..models import Patient, Document, Order
 from apps.core.decorators import group_required
 from django.http import JsonResponse
@@ -103,6 +105,12 @@ def reception_dashboard(request):
             Q(reception_notes__icontains=search_query)
         )
 
+    raw_tag = request.GET.get('tag', '')
+    tag_id = raw_tag if raw_tag.isdigit() else ''
+    if tag_id:
+        patients_qs = patients_qs.filter(crm_tags__tag_id=int(tag_id)).distinct()
+    patients_qs = patients_qs.prefetch_related('crm_tags__tag')
+    
     patients = list(patients_qs)
 
     # پردازش اطلاعات هر بیمار برای جدول
@@ -138,7 +146,7 @@ def reception_dashboard(request):
             'patients': page_obj,
             'search_query': search_query,
         }, request=request)
-        return JsonResponse({'html': html})
+        return JsonResponse({'html': html, 'tag_id': tag_id,})
 
     # ────── ۵. رندر نهایی ──────
     context = {
@@ -150,6 +158,8 @@ def reception_dashboard(request):
         'search_query': search_query,
         'ready_patients': ready_patients,
         'ready_patients_total': ready_patients_total,
+        'tag_id': tag_id,
+        'all_tags': PatientTag.objects.filter(is_active=True),
     }
     return render(request, 'reception/dashboard.html', context)
 

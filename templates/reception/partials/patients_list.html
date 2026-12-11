@@ -69,6 +69,7 @@
                         <th>تاریخ پذیرش</th>
                         <th>آخرین مراجعه</th>
                         <th>آخرین سفارش</th>
+                        <th>برچسب‌ها</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -95,18 +96,19 @@
                         <td>{{ patient.admission_date|jformat:"%Y/%m/%d"|default:"—" }}</td>
                         <td>
                             {% if patient.last_visit_date %}
-                                {{ patient.last_visit_date|jformat:"%Y/%m/%d" }}
+                            {{ patient.last_visit_date|jformat:"%Y/%m/%d" }}
                             {% else %}
-                                <span class="text-muted">—</span>
+                            <span class="text-muted">—</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if patient.last_order_summary == 'بدون سفارش' or not patient.last_order_summary %}
-                                <span class="badge bg-light text-muted border">بدون سفارش</span>
+                            <span class="badge bg-light text-muted border">بدون سفارش</span>
                             {% else %}
-                                {{ patient.last_order_summary }}
+                            {{ patient.last_order_summary }}
                             {% endif %}
                         </td>
+                        <td>{% if patient.crm_tags %} {% for a in patient.crm_tags.all %}<span class="badge rounded-pill ms-1" style="background:{{ a.tag.color }}">{{ a.tag.name }}</span>{% endfor %} {% else %} <span class="badge rounded-pill ms-1">برچسبی ثبت نشده</span>{% endif %}</td>
                     </tr>
                     {% empty %}
                     <tr>
@@ -130,7 +132,7 @@
         <!-- دکمه قبلی -->
         {% if patients.has_previous %}
             <li class="page-item">
-                <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ patients.previous_page_number }}">قبلی</a>
+                <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if tag_id %}tag={{ tag_id }}&{% endif %}page={{ patients.previous_page_number }}">قبلی</a>
             </li>
         {% else %}
             <li class="page-item disabled">
@@ -150,13 +152,13 @@
             {% elif num > patients.number|add:'-3' and num < patients.number|add:'3' %}
                 <!-- دو صفحه قبل و دو صفحه بعد از صفحه فعلی -->
                 <li class="page-item">
-                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if tag_id %}tag={{ tag_id }}&{% endif %}page={{ num }}">{{ num }}</a>
                 </li>
                 
             {% elif num == 1 %}
                 <!-- همیشه صفحه اول را نشان بده -->
                 <li class="page-item">
-                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if tag_id %}tag={{ tag_id }}&{% endif %}page={{ num }}">{{ num }}</a>
                 </li>
                 {% if patients.number > 4 %}
                     <li class="page-item disabled">
@@ -172,7 +174,7 @@
                     </li>
                 {% endif %}
                 <li class="page-item">
-                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if tag_id %}tag={{ tag_id }}&{% endif %}page={{ num }}">{{ num }}</a>
                 </li>
                 
             {% endif %}
@@ -182,7 +184,7 @@
         <!-- دکمه بعدی -->
         {% if patients.has_next %}
             <li class="page-item">
-                <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}page={{ patients.next_page_number }}">بعدی</a>
+                <a class="page-link shadow-sm rounded-3" href="?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if tag_id %}tag={{ tag_id }}&{% endif %}page={{ patients.next_page_number }}">بعدی</a>
             </li>
         {% else %}
             <li class="page-item disabled">

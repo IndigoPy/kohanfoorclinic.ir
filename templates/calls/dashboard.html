@@ -73,9 +73,7 @@
         background: #fff;
         color: var(--success);
         border: 1px solid #dcfce7;
- #dcfce7;
         border-radius: 999px;
-       9rem;
         font-size: .82rem;
         font-weight: 600;
         box-shadow: 0 5px 18px rgba(15, 23, 42, .04);
@@ -216,9 +214,7 @@
     .form-control,
     .form-select {
         min-height: 44px;
-        border-radius: ;
         border-radius: 12px !important;
-        border-colorf0;
         font-size: .86rem;
     }
 
@@ -327,7 +323,6 @@
         border-radius: 11px;
         height: 34px;
         border-radius: 11px;
- center;
         color: #fff;
         background: linear-gradient(135deg, #818cf8, #6366f1);
         font-size: .8rem;
@@ -450,7 +445,6 @@
 
     .empty-state i {
         display: block;
-        font-sizerem;
         color: #cbd5e1;
     }
 
@@ -616,7 +610,7 @@
         </div>
 
         <form method="post"
-      action="{% url 'create_command' %}"
+      action="{% url 'calls:create_command' %}"
       class="command-form">
     {% csrf_token %}
 
@@ -908,7 +902,7 @@
 
                         <td>
                             <div class="action-group">
-                                <form method="post" action="{% url 'create_command' %}">
+                                <form method="post" action="{% url 'calls:create_command' %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="command_type" value="call">
                                     <input type="hidden" name="number" value="{{ call.number }}">
@@ -921,7 +915,7 @@
                                 </form>
 
                                 <form method="post"
-                                    action="{% url 'set_tag' %}"
+                                    action="{% url 'calls:set_tag' %}"
                                     class="action-group">
                                     {% csrf_token %}
 
@@ -1034,7 +1028,7 @@
                         </td>
 
                         <td>
-                            <form method="post" action="{% url 'create_command' %}">
+                            <form method="post" action="{% url 'calls:create_command' %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="command_type" value="sms">
                                 <input type="hidden" name="number" value="{{ s.number }}">

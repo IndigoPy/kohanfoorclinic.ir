@@ -1,6 +1,8 @@
 from django.urls import path
 from . import views
 
+app_name = 'calls'
+
 urlpatterns = [
     path('dashboard/', views.dashboard, name='dashboard'),
     path('command/', views.create_command, name='create_command'),
