@@ -261,25 +261,27 @@ class WorkshopWorkflowService:
 
         if new_status == ITEM_STATUS_READY:
             notify_groups(
-                ('Reception',), title='قلم آماده تحویل شد',
+                ('Reception',), category='order', level='success',
+                title='قلم آماده تحویل شد',
                 message=f'{label} آماده تحویل به بیمار است.',
                 url=reception_url, exclude_user=self.user,
             )
         elif new_status == ITEM_STATUS_CANCELLED:
             notify_groups(
-                ('Reception',), title='قلم لغو شد',
+                ('Reception',),category='order', level='danger',
+                title='قلم لغو شد',
                 message=f'{label} لغو شد. دلیل: {description[:150]}',
                 url=reception_url, exclude_user=self.user,
             )
         elif new_status == ITEM_STATUS_WORKSHOP_QUEUE:
             notify_groups(
-                ('Workshop',), title='قلم جدید در صف کارگاه',
+                ('Workshop',),category='order', level='info', title='قلم جدید در صف کارگاه',
                 message=f'{label} به صف کارگاه اضافه شد.',
                 url=workshop_url, exclude_user=self.user,
             )
         elif new_status == ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION:
             notify_groups(
-                ('Workshop',), title='قلم جدید برای ثبت نزد تولیدکننده',
+                ('Workshop',), category='order', level='info',title='قلم جدید برای ثبت نزد تولیدکننده',
                 message=f'{label} منتظر ثبت نزد تولیدکننده است.',
                 url=workshop_url, exclude_user=self.user,
             )

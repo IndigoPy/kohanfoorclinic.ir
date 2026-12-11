@@ -12,6 +12,9 @@ from apps.workshop.constants import (
     RELEASED_ITEM_STATUSES,
     TERMINAL_ITEM_STATUSES,
 )
+from django.db.models import Count, Q
+from apps.core.notifications import notify_groups, notify_users
+from apps.crm.models import FollowUp
 
 ACTIVE_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
 
@@ -53,7 +56,7 @@ class Command(BaseCommand):
             sent += 1
             if not dry:
                 notify_groups(
-                    ('Workshop',), title=title, message=message,
+                    ('Workshop',),category='delay', level='danger' if delay > 0 else 'warning', title=title, message=message,
                     url=reverse('workshop:order-detail', args=[item.order_id]),
                     dedupe_today=True,
                 )
@@ -74,15 +77,34 @@ class Command(BaseCommand):
             sent += 1
             if not dry:
                 notify_groups(
-                    ('Workshop',), title='تاخیر در تحویل', message=message,
+                    ('Workshop',),category='delay', level='danger', title='تاخیر در تحویل', message=message,
                     url=reverse('workshop:order-detail', args=[item.order_id]),
                     dedupe_today=True,
                 )
                 notify_groups(
-                    ('Reception',), title='تاخیر در تحویل', message=message,
+                    ('Reception',),category='delay', level='danger', title='تاخیر در تحویل', message=message,
                     url=reverse('reception:patient-detail', args=[item.order.patient_id]),
                     dedupe_today=True,
                 )
-
+        # ۳) پیگیری‌های سررسیدشده/عقب‌افتاده‌ی هر مسئول
+        due_rows = (FollowUp.objects
+                    .filter(status=FollowUp.STATUS_OPEN, due_date__lte=today,
+                            assigned_to__isnull=False)
+                    .order_by().values('assigned_to')
+                    .annotate(n=Count('id'), overdue=Count('id', filter=Q(due_date__lt=today))))
+        for row in due_rows:
+            sent += 1
+            if dry:
+                continue
+            msg = f"{row['n']} پیگیری سررسیدشده یا عقب‌افتاده دارید"
+            if row['overdue']:
+                msg += f" ({row['overdue']} مورد عقب‌افتاده)"
+            notify_users([row['assigned_to']], title='پیگیری‌های امروز', message=msg,
+                         url=reverse('crm:followup-list') + '?assignee=me',
+                         category='followup', level='danger' if row['overdue'] else 'warning',
+                         dedupe_today=True)
+            
         label = 'مورد شناسایی شد (اعلانی ساخته نشد)' if dry else 'مورد پردازش شد'
         self.stdout.write(self.style.SUCCESS(f'{sent} {label}.'))
+        
+        

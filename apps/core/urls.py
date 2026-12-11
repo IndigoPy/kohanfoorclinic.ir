@@ -1,24 +1,19 @@
-# KohanOrthotics/urls.py
+from django.urls import path
 
-from django.contrib import admin
-from django.urls import path, include
-from . import views  # برای داشبورد اصلی و لاگین
+from . import notification_views as nv
+from . import views
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-
-    # # صفحه اصلی — فقط لاگین
-    # path('', views.custom_login, name='login'),  # یا هر ویوی لاگین که داری
-    # path('login/', views.custom_login, name='login'),
-    # path('logout/', views.custom_logout, name='logout'),
-
-    # داشبورد مرکزی — بعد از لاگین
     path('dashboard/', views.main_dashboard, name='main-dashboard'),
 
-    # اپ‌های مختلف
-    # path('reception/', include('apps.reception.urls')),
-    # path('workshop/', include('WorkShop.urls')),
-    
-    path('notifications/<int:pk>/open/', views.notification_open, name='notification-open'),
-    path('notifications/read-all/', views.notifications_read_all, name='notifications-read-all'),
+    # اعلان‌ها
+    path('notifications/', nv.notification_center, name='notifications-center'),
+    path('notifications/panel/', nv.notification_panel, name='notifications-panel'),
+    path('notifications/summary/', nv.notification_summary, name='notifications-summary'),
+    path('notifications/read-all/', nv.notifications_read_all, name='notifications-read-all'),
+    path('notifications/clear-read/', nv.notifications_clear_read, name='notifications-clear-read'),
+    path('notifications/<int:pk>/open/', nv.notification_open, name='notification-open'),
+    path('notifications/<int:pk>/toggle/', nv.notification_toggle, name='notification-toggle'),
+    path('notifications/<int:pk>/delete/', nv.notification_delete, name='notification-delete'),
+    path('notifications/settings/', nv.notification_settings, name='notifications-settings'),
 ]

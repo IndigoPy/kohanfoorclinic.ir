@@ -38,6 +38,8 @@ def _mark_requested(order, user, description):
     )
     notify_groups(
         ('Workshop',),
+        category='measurement', 
+        level='info',
         title='درخواست اندازه‌گیری جدید',
         message=f'پرونده «{order.patient.full_name}» برای اندازه‌گیری به کارگاه ارسال شد.',
         url=reverse('workshop:measurement-detail', args=[order.id]),
@@ -140,6 +142,8 @@ def sync_measurement_status(order, user=None):
     )
     notify_groups(
         ('Reception',),
+        category='measurement',
+        level='info',
         title='اندازه‌گیری تکمیل شد',
         message=f'اندازه‌گیری پرونده «{order.patient.full_name}» تکمیل شد؛ آماده قیمت‌گذاری و ثبت سفارش است.',
         url=reverse('reception:patient-detail', args=[order.patient_id]),
@@ -169,6 +173,8 @@ def return_measurement(*, order, user, note):
     )
     notify_groups(
         ('Reception',),
+        category='measurement', 
+        level='info',
         title='پرونده از کارگاه برگشت خورد',
         message=f'پرونده «{order.patient.full_name}» بدون اندازه‌گیری برگشت: {note[:150]}',
         url=reverse('reception:patient-detail', args=[order.patient_id]),

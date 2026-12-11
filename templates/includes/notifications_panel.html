@@ -1,124 +1,105 @@
-{% load exam_filters %}
+{% load exam_filters persian_date %}
 {% if user.is_authenticated %}
+<style>
+  .ntf-chips{display:flex;gap:.4rem;overflow-x:auto;padding:.75rem 1rem;scrollbar-width:none}
+  .ntf-chips::-webkit-scrollbar{display:none}
+  .ntf-chip{flex:0 0 auto;border:1px solid #e2e8f0;background:#fff;color:#475569;border-radius:999px;
+            padding:.3rem .8rem;font-size:.8rem;font-weight:700;display:inline-flex;align-items:center;gap:.35rem;text-decoration:none}
+  .ntf-chip:hover{background:#eef2ff;border-color:#c7d2fe;color:#4338ca}
+  .ntf-chip.active{background:#4f46e5;border-color:#4f46e5;color:#fff}
+  .ntf-count{background:#ef4444;color:#fff;border-radius:999px;min-width:20px;height:20px;line-height:20px;
+             padding:0 6px;font-size:.7rem;text-align:center}
+  .ntf-chip.active .ntf-count{background:#fff;color:#4f46e5}
 
-<div class="offcanvas offcanvas-start notifications-offcanvas" tabindex="-1" id="notificationsSidebar" aria-labelledby="notificationsSidebarLabel">
+  .ntf-item{position:relative;display:flex;align-items:stretch;background:#fff;border-radius:16px;margin-bottom:.6rem;
+            border-right:4px solid transparent;box-shadow:0 6px 18px rgba(15,23,42,.06);transition:.2s}
+  .ntf-item.unread{border-right-color:#4f46e5;background:#fcfcff}
+  .ntf-item:hover{box-shadow:0 10px 26px rgba(15,23,42,.1)}
+  .ntf-form{flex:1;min-width:0;margin:0}
+  .ntf-main{width:100%;display:flex;gap:.7rem;align-items:flex-start;text-align:right;background:none;border:0;
+            padding:.8rem;color:#1f2937;cursor:pointer}
+  .ntf-icon{width:42px;height:42px;min-width:42px;border-radius:14px;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+  .ntf-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:.15rem}
+  .ntf-body strong{font-size:.92rem}
+  .ntf-item:not(.unread) .ntf-body strong{font-weight:600;color:#475569}
+  .ntf-msg{color:#64748b;font-size:.84rem;line-height:1.7}
+  .ntf-body small{color:#94a3b8}
+  .ntf-cat{background:#f1f5f9;border-radius:999px;padding:0 .5rem}
+  .ntf-dot{display:none;width:9px;height:9px;border-radius:50%;background:#4f46e5;margin-top:.4rem}
+  .ntf-item.unread .ntf-dot{display:block}
+  .ntf-actions{display:flex;flex-direction:column;justify-content:center;gap:.15rem;padding:.4rem;opacity:.45;transition:.2s}
+  .ntf-item:hover .ntf-actions{opacity:1}
+  @media (hover:none){.ntf-actions{opacity:1}}
+  .ntf-actions button{border:0;background:transparent;color:#64748b;width:30px;height:30px;border-radius:10px}
+  .ntf-actions button:hover{background:#eef2ff;color:#4f46e5}
+  .ntf-actions button[data-ntf-delete]:hover{background:#fef2f2;color:#dc2626}
+  .ntf-day-title{color:#64748b;font-size:.82rem;font-weight:700;margin:1rem 0 .5rem}
+
+  .ntf-toast{position:fixed;left:20px;bottom:20px;z-index:3000;max-width:340px;cursor:pointer;color:#fff;
+             padding:.8rem 1rem;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:ntfIn .3s ease}
+  .ntf-toast div{font-size:.84rem;opacity:.9;margin-top:.2rem}
+  .ntf-primary{background:#4f46e5}.ntf-success{background:#059669}
+  .ntf-warning{background:#d97706}.ntf-danger{background:#dc2626}
+  @keyframes ntfIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+
+<div class="offcanvas offcanvas-start notifications-offcanvas" tabindex="-1" id="notificationsSidebar"
+     aria-labelledby="notificationsSidebarLabel"
+     data-panel-url="{% url 'notifications-panel' %}"
+     data-summary-url="{% url 'notifications-summary' %}"
+     data-read-all-url="{% url 'notifications-read-all' %}"
+     data-total="{{ unread_notifications_count|default:0 }}"
+     data-ws-path="/ws/notifications/">
     <div class="offcanvas-header notifications-header">
         <div>
-            <h5 class="offcanvas-title" id="notificationsSidebarLabel">
-                <i class="fas fa-bell me-2"></i> مرکز اعلان‌ها
-            </h5>
+            <h5 class="offcanvas-title" id="notificationsSidebarLabel"><i class="fas fa-bell me-2"></i> مرکز اعلان‌ها</h5>
             <small>اعلان‌های سیستمی و میان‌برها</small>
         </div>
         <button type="button" class="btn-close btn-close-white ms-0" data-bs-dismiss="offcanvas" aria-label="بستن"></button>
     </div>
 
     <div class="offcanvas-body notifications-body p-0">
+        {% csrf_token %}
         <div class="notifications-actions">
-            <form method="post" action="{% url 'notifications-read-all' %}" class="m-0">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-light" {% if not unread_notifications_count %}disabled{% endif %}>
-                    <i class="fas fa-check-double me-1"></i> خواندن همه
-                </button>
-            </form>
-            <button type="button" class="btn btn-sm btn-outline-light">
-                <i class="fas fa-cog me-1"></i> تنظیمات
+            <button type="button" class="btn btn-sm btn-light" id="ntfReadAll">
+                <i class="fas fa-check-double me-1"></i> خواندن همه
             </button>
+            <div class="d-flex gap-1">
+                <a href="{% url 'notifications-settings' %}" class="btn btn-sm btn-outline-light" title="تنظیمات"><i class="fas fa-cog"></i></a>
+                <a href="{% url 'notifications-center' %}" class="btn btn-sm btn-outline-light"><i class="fas fa-expand-alt me-1"></i> مشاهده همه</a>
+            </div>
         </div>
 
-        <ul class="nav nav-pills notification-tabs px-3 pt-3" id="notificationsTabs" role="tablist">
-            <!-- <li class="nav-item flex-fill" role="presentation">
-                <button class="nav-link active w-100" id="chats-tab" data-bs-toggle="pill" data-bs-target="#chatsPane" type="button" role="tab" aria-controls="chatsPane" aria-selected="true">
-                    <i class="fas fa-comments me-1"></i> چت‌ها
-                </button>
-            </li> -->
+        <ul class="nav nav-pills notification-tabs px-3 pt-3" role="tablist">
             <li class="nav-item flex-fill" role="presentation">
-                <button class="nav-link active w-100" id="system-tab" data-bs-toggle="pill" data-bs-target="#systemPane" type="button" role="tab" aria-controls="systemPane" aria-selected="true">
-                    <i class="fas fa-bullhorn me-1"></i> سیستم
+                <button class="nav-link active w-100" id="system-tab" data-bs-toggle="pill" data-bs-target="#systemPane" type="button" role="tab">
+                    <i class="fas fa-bell me-1"></i> اعلان‌ها
+                    <span class="ntf-count" data-ntf-count="all" {% if not unread_notifications_count %}hidden{% endif %}>{{ unread_notifications_count|persian_digits }}</span>
                 </button>
             </li>
-
             <li class="nav-item flex-fill" role="presentation">
-                <button class="nav-link w-100" id="cartable-tab" data-bs-toggle="pill" data-bs-target="#cartablePane" type="button" role="tab" aria-controls="cartablePane" aria-selected="false">
+                <button class="nav-link w-100" id="cartable-tab" data-bs-toggle="pill" data-bs-target="#cartablePane" type="button" role="tab">
                     <i class="fas fa-inbox me-1"></i> میان‌بر
                 </button>
             </li>
         </ul>
 
-        <div class="tab-content notifications-tab-content" id="notificationsTabsContent">
-            <!-- <div class="tab-pane fade show active" id="chatsPane" role="tabpanel" aria-labelledby="chats-tab">
-                <div class="notification-section-title">کاربران آنلاین</div>
-
-                <a href="#" class="chat-item unread">
-                    <div class="avatar-wrapper">
-                        <div class="notification-avatar bg-primary">م</div>
-                        <span class="online-dot"></span>
-                    </div>
-                    <div class="chat-content">
-                        <div class="chat-row">
-                            <strong>منشی پذیرش</strong>
-                            <small>۲ دقیقه قبل</small>
-                        </div>
-                        <p>لطفاً پرونده مراجع جدید را بررسی کنید.</p>
-                    </div>
-                    <span class="unread-badge">۲</span>
-                </a>
-
-                <a href="#" class="chat-item">
-                    <div class="avatar-wrapper">
-                        <div class="notification-avatar bg-success">د</div>
-                        <span class="online-dot"></span>
-                    </div>
-                    <div class="chat-content">
-                        <div class="chat-row">
-                            <strong>دکتر احمدی</strong>
-                            <small>آنلاین</small>
-                        </div>
-                        <p>نتیجه معاینه ارسال شد.</p>
-                    </div>
-                </a>
-
-                <div class="notification-section-title">گفتگوهای اخیر</div>
-
-                <a href="#" class="chat-item unread">
-                    <div class="avatar-wrapper">
-                        <div class="notification-avatar bg-warning text-dark">ف</div>
-                    </div>
-                    <div class="chat-content">
-                        <div class="chat-row">
-                            <strong>فنی کارگاه</strong>
-                            <small>امروز</small>
-                        </div>
-                        <p>برای سفارش جدید نیاز به توضیح بیشتر داریم.</p>
-                    </div>
-                    <span class="unread-badge">۱</span>
-                </a>
-            </div> -->
-
-            <div class="tab-pane fade" id="systemPane" role="tabpanel" aria-labelledby="system-tab">
-                {% for n in notifications %}
-                <form method="post" action="{% url 'notification-open' n.id %}" class="m-0">
-                    {% csrf_token %}
-                    <button type="submit" class="system-notification {% if not n.is_read %}unread{% endif %}">
-                        <div class="system-icon bg-primary">
-                            <i class="fas fa-bell"></i>
-                        </div>
-                        <div>
-                            <strong>{{ n.title }}</strong>
-                            <p>{{ n.message }}</p>
-                            <small>{{ n.created_at|timesince }} قبل</small>
-                        </div>
+        <div class="tab-content notifications-tab-content">
+            <div class="tab-pane fade show active" id="systemPane" role="tabpanel">
+                <div class="ntf-chips" id="ntfChips">
+                    {% for t in notification_tabs %}
+                    <button type="button" class="ntf-chip {% if forloop.first %}active{% endif %}" data-ntf-cat="{{ t.key }}">
+                        <i class="fas {{ t.icon }}"></i> {{ t.label }}
+                        <span class="ntf-count" data-ntf-count="{{ t.key }}" {% if not t.count %}hidden{% endif %}>{{ t.count|persian_digits }}</span>
                     </button>
-                </form>
-                {% empty %}
-                <div class="cartable-empty">
-                    <i class="fas fa-bell-slash"></i>
-                    <strong>اعلان جدیدی ندارید</strong>
-                    <p>رویدادهای مربوط به شما در اینجا نمایش داده می‌شود.</p>
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                <div id="ntfPanelList" class="pb-3">
+                    <div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin"></i></div>
+                </div>
             </div>
 
-                        <div class="tab-pane fade" id="cartablePane" role="tabpanel" aria-labelledby="cartable-tab">
+            <div class="tab-pane fade" id="cartablePane" role="tabpanel">
                 <div class="notification-section-title">میان‌برهای شما</div>
 
                 {% if user|has_group:"Workshop" %}
@@ -142,8 +123,170 @@
                     <div class="chat-content"><strong>نوبت‌های امروز</strong><p>لیست و مدیریت نوبت‌ها</p></div>
                 </a>
                 {% endif %}
+
+                {% if user|has_group:"Reception,Examiner" %}
+                <a href="{% url 'crm:followup-list' %}?assignee=me" class="chat-item">
+                    <div class="system-icon bg-warning text-dark"><i class="fas fa-calendar-check"></i></div>
+                    <div class="chat-content"><strong>پیگیری‌های من</strong><p>پیگیری‌های سررسیدشده و عقب‌افتاده</p></div>
+                </a>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+  const panel = document.getElementById('notificationsSidebar');
+  if (!panel) return;
+  const listEl = document.getElementById('ntfPanelList');
+  const AJAX = { 'X-Requested-With': 'XMLHttpRequest' };
+  const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const fa = n => String(n).replace(/\d/g, d => FA[d]);
+  const baseTitle = document.title;
+  let category = 'all';
+  let lastTotal = Number(panel.dataset.total) || 0;
+
+  const csrf = () => (document.querySelector('input[name=csrfmiddlewaretoken]') || {}).value || '';
+
+  async function post(url, data) {
+    const fd = new FormData();
+    Object.entries(data || {}).forEach(([k, v]) => fd.append(k, v));
+    const r = await fetch(url, { method: 'POST', headers: { ...AJAX, 'X-CSRFToken': csrf() }, body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || 'عملیات ناموفق بود.');
+    return j;
+  }
+
+  function toast(title, text, color, onClick) {
+    const t = document.createElement('div');
+    t.className = 'ntf-toast ntf-' + (color || 'primary');
+    const s = document.createElement('strong'); s.textContent = title; t.appendChild(s);
+    if (text) { const d = document.createElement('div'); d.textContent = text; t.appendChild(d); }
+    t.addEventListener('click', () => { t.remove(); if (onClick) onClick(); });
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+
+  function applyCounts(counts) {
+    if (!counts) return;
+    document.querySelectorAll('[data-ntf-count]').forEach(el => {
+      const n = counts[el.dataset.ntfCount] || 0;
+      el.textContent = fa(n); el.hidden = n === 0;
+    });
+    document.querySelectorAll('[data-ntf-num]').forEach(el => {
+      el.textContent = fa(counts[el.dataset.ntfNum] || 0);
+    });
+    const bell = document.getElementById('ntfBellBadge');
+    if (bell) { bell.textContent = counts.all > 99 ? '۹۹+' : fa(counts.all); bell.hidden = !counts.all; }
+    document.title = (counts.all ? '(' + fa(counts.all) + ') ' : '') + baseTitle;
+    lastTotal = counts.all;
+  }
+
+  async function loadPanel() {
+    try {
+      const r = await fetch(panel.dataset.panelUrl + '?category=' + encodeURIComponent(category), { headers: AJAX });
+      if (!r.ok) throw new Error();
+      const j = await r.json();
+      listEl.innerHTML = j.html;
+      applyCounts(j.counts);
+    } catch (e) {
+      listEl.innerHTML = '<div class="text-center text-danger py-4 small">خطا در دریافت اعلان‌ها</div>';
+    }
+  }
+
+  panel.addEventListener('show.bs.offcanvas', loadPanel);
+
+  document.getElementById('ntfChips').addEventListener('click', e => {
+    const chip = e.target.closest('[data-ntf-cat]');
+    if (!chip) return;
+    category = chip.dataset.ntfCat;
+    document.querySelectorAll('#ntfChips .ntf-chip').forEach(c => c.classList.toggle('active', c === chip));
+    loadPanel();
+  });
+
+  document.getElementById('ntfReadAll').addEventListener('click', async () => {
+    try {
+      const j = await post(panel.dataset.readAllUrl, { category });
+      applyCounts(j.counts);
+      loadPanel();
+    } catch (e) { toast(e.message, '', 'danger'); }
+  });
+
+  // خوانده/نخوانده و حذف: هم در پنل و هم در صفحه‌ی مرکز اعلان
+  document.addEventListener('click', async e => {
+    const tgl = e.target.closest('[data-ntf-toggle]');
+    const del = e.target.closest('[data-ntf-delete]');
+    if (!tgl && !del) return;
+    e.preventDefault();
+    const item = e.target.closest('.ntf-item');
+    const host = item.closest('[data-ntf-status]');
+    try {
+      if (tgl) {
+        const j = await post(tgl.dataset.url);
+        item.classList.toggle('unread', !j.is_read);
+        tgl.querySelector('i').className = j.is_read ? 'fas fa-envelope' : 'far fa-envelope-open';
+        tgl.title = j.is_read ? 'علامت‌گذاری به‌عنوان نخوانده' : 'علامت‌گذاری به‌عنوان خوانده';
+        applyCounts(j.counts);
+        const st = host && host.dataset.ntfStatus;
+        if ((st === 'unread' && j.is_read) || (st === 'read' && !j.is_read)) item.remove();
+      } else {
+        const j = await post(del.dataset.url);
+        item.remove();
+        applyCounts(j.counts);
+      }
+      if (host) {
+        host.querySelectorAll('.ntf-day').forEach(g => { if (!g.querySelector('.ntf-item')) g.remove(); });
+        if (!host.querySelector('.ntf-day')) location.reload();
+      } else if (!listEl.querySelector('.ntf-item')) {
+        loadPanel();
+      }
+    } catch (err) { toast(err.message, '', 'danger'); }
+  });
+
+  let wsOk = false, retry = 0;
+
+  async function poll(force) {
+    if (document.hidden || (wsOk && !force)) return;
+    try {
+      const r = await fetch(panel.dataset.summaryUrl, { headers: AJAX, cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      handle(j.counts, j.latest, j.toast !== false);
+    } catch (e) { /* شبکه قطع است؛ دور بعدی */ }
+  }
+
+  function handle(counts, latest, wantToast) {
+    const grew = counts.all > lastTotal;
+    applyCounts(counts);
+    if (grew && latest && wantToast) {
+      toast(latest.title, latest.message, latest.color,
+            () => bootstrap.Offcanvas.getOrCreateInstance(panel).show());
+    }
+    if (grew && panel.classList.contains('show')) loadPanel();
+  }
+
+  function connect() {
+    let ws;
+    try {
+      ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://')
+                         + location.host + panel.dataset.wsPath);
+    } catch (e) { return; }
+    ws.onopen = () => { wsOk = true; retry = 0; poll(true); };   // همگام‌سازی پس از اتصال
+    ws.onmessage = ev => {
+      try { const m = JSON.parse(ev.data); handle(m.counts, m.latest, m.toast !== false); }
+      catch (e) { /* پیام نامعتبر */ }
+    };
+    ws.onclose = () => {
+      wsOk = false;
+      setTimeout(connect, Math.min(60000, 2000 * 2 ** retry++));   // اتصال مجدد با backoff
+    };
+    ws.onerror = () => ws.close();
+  }
+
+  connect();
+  setInterval(poll, 60000);   // وقتی WebSocket وصل است poll() خودش رد می‌شود
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(true); });
+})();
+</script>
 {% endif %}

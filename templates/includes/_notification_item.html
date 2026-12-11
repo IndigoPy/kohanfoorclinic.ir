@@ -1,0 +1,26 @@
+{% load jformat %}
+<div class="ntf-item {% if not n.is_read %}unread{% endif %}" data-id="{{ n.id }}">
+  <form method="post" action="{% url 'notification-open' n.id %}" class="ntf-form">
+    {% csrf_token %}
+    <button type="submit" class="ntf-main" title="{{ n.created_at|jformat:'%Y/%m/%d - %H:%M' }}">
+      <span class="ntf-icon bg-{{ n.level_color }}{% if n.level_color == 'warning' %} text-dark{% endif %}">
+        <i class="fas {{ n.category_icon }}"></i>
+      </span>
+      <span class="ntf-body">
+        <strong>{{ n.title }}</strong>
+        <span class="ntf-msg">{{ n.message }}</span>
+        <small><span class="ntf-cat">{{ n.category_label }}</span> • {{ n.created_at|timesince }} قبل</small>
+      </span>
+      <span class="ntf-dot"></span>
+    </button>
+  </form>
+  <div class="ntf-actions">
+    <button type="button" data-ntf-toggle data-url="{% url 'notification-toggle' n.id %}"
+            title="{% if n.is_read %}علامت‌گذاری به‌عنوان نخوانده{% else %}علامت‌گذاری به‌عنوان خوانده{% endif %}">
+      <i class="{% if n.is_read %}fas fa-envelope{% else %}far fa-envelope-open{% endif %}"></i>
+    </button>
+    <button type="button" data-ntf-delete data-url="{% url 'notification-delete' n.id %}" title="حذف">
+      <i class="fas fa-trash-alt"></i>
+    </button>
+  </div>
+</div>

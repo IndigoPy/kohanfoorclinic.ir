@@ -5,10 +5,14 @@ def notifications(request):
     if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         return {}
 
+    from apps.core.notifications import category_tabs, unread_counts
     from apps.reception.models import Notification
 
-    qs = Notification.objects.filter(user_id=user.id)
+    counts = unread_counts(user.id)
     return {
-        'unread_notifications_count': qs.filter(is_read=False).count(),
-        'notifications': list(qs.order_by('is_read', '-created_at')[:15]),
+        'unread_notifications_count': counts['all'],
+        'notification_tabs': category_tabs(counts),
+        # lazy است؛ فقط اگر قالب (مثل base_dashboard) بخواند اجرا می‌شود
+        'notifications': (Notification.objects.filter(user_id=user.id)
+                          .order_by('is_read', '-created_at')[:10]),
     }

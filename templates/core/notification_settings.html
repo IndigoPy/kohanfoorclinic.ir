@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}تنظیمات اعلان‌ها{% endblock %}
+
+{% block content %}
+<div class="py-3" dir="rtl" style="max-width:640px;margin:0 auto">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-sliders-h text-primary me-2"></i>تنظیمات اعلان‌ها</h3>
+      <div class="text-muted small">تعیین کنید کدام دسته‌ها شما را مزاحم شوند</div>
+    </div>
+    <a href="{% url 'notifications-center' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-arrow-right me-1"></i> مرکز اعلان‌ها
+    </a>
+  </div>
+
+  <form method="post" class="card border-0 shadow-sm rounded-4">
+    {% csrf_token %}
+    <div class="card-body">
+      <div class="fw-bold small text-muted mb-2">دسته‌های اعلان</div>
+      {% for r in rows %}
+      <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+        <label class="d-flex align-items-center gap-2 mb-0" for="n_{{ r.key }}">
+          <i class="fas {{ r.icon }} text-primary" style="width:22px"></i> {{ r.label }}
+        </label>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="n_{{ r.key }}"
+                 name="notify_{{ r.key }}" {% if r.enabled %}checked{% endif %}
+                 style="width:2.6em;height:1.3em">
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="d-flex justify-content-between align-items-center py-3">
+        <label class="mb-0" for="show_toast"><i class="fas fa-comment-dots text-primary me-2"></i>نمایش پیام شناور هنگام رسیدن اعلان جدید</label>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="show_toast" name="show_toast"
+                 {% if show_toast %}checked{% endif %} style="width:2.6em;height:1.3em">
+        </div>
+      </div>
+
+      <div class="alert alert-light border small mb-3">
+        اعلان دسته‌ی خاموش‌شده در «مرکز اعلان‌ها» ذخیره می‌شود ولی بج و پیام شناور ندارد.
+        هشدارهای مهم (قرمز) همیشه نمایش داده می‌شوند.
+      </div>
+      <button class="btn btn-primary px-4"><i class="fas fa-save me-1"></i> ذخیره</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

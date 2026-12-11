@@ -377,7 +377,7 @@ button.system-notification:hover {
                         aria-label="اعلان‌ها">
                     <i class="fas fa-bell"></i>
                     {% if unread_notifications_count %}
-                         <span class="notification-badge">{% if unread_notifications_count > 99 %}۹۹+{% else %}{{ unread_notifications_count|persian_digits }}{% endif %}</span>
+                        <span id="ntfBellBadge" class="notification-badge" {% if not unread_notifications_count %}hidden{% endif %}>{% if unread_notifications_count > 99 %}۹۹+{% else %}{{ unread_notifications_count|persian_digits }}{% endif %}</span>
                     {% endif %}
                 </button>
 

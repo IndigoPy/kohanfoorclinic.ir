@@ -1,0 +1,9 @@
+{% for n in items %}
+  {% include "includes/_notification_item.html" %}
+{% empty %}
+  <div class="cartable-empty">
+    <i class="fas fa-bell-slash"></i>
+    <strong>اعلانی در این دسته نیست</strong>
+    <p>رویدادهای مربوط به شما در اینجا نمایش داده می‌شود.</p>
+  </div>
+{% endfor %}

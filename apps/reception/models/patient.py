@@ -187,24 +187,65 @@ class Document(TimeStampedModel):
 # =============================
 
 class Notification(TimeStampedModel):
+    # کلید: (عنوان، آیکون)
+    CATEGORY_META = {
+        'measurement': ('اندازه‌گیری', 'fa-ruler-combined'),
+        'order': ('سفارش و تولید', 'fa-boxes'),
+        'delay': ('تاخیرها', 'fa-hourglass-end'),
+        'followup': ('پیگیری‌ها', 'fa-calendar-check'),
+        'system': ('سیستم', 'fa-bullhorn'),
+    }
+    CATEGORY_CHOICES = [(k, v[0]) for k, v in CATEGORY_META.items()]
+
+    LEVEL_COLORS = {'info': 'primary', 'success': 'success',
+                    'warning': 'warning', 'danger': 'danger'}
+    LEVEL_CHOICES = [('info', 'اطلاع'), ('success', 'موفق'),
+                     ('warning', 'هشدار'), ('danger', 'مهم')]
 
     title = models.CharField(max_length=200)
     message = models.TextField()
     url = models.CharField(max_length=500, blank=True, default='')
-
     is_read = models.BooleanField(default=False)
-
     user_id = models.IntegerField()
 
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='system')
+    level = models.CharField(max_length=10, choices=LEVEL_CHOICES, default='info')
+    read_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
+        ordering = ['-created_at']
         indexes = [
             Index(fields=['user_id', 'is_read']),
+            Index(fields=['user_id', 'category', '-created_at'], name='ntf_user_cat_created_idx'),
         ]
+
+    @property
+    def category_label(self):
+        return self.CATEGORY_META.get(self.category, self.CATEGORY_META['system'])[0]
+
+    @property
+    def category_icon(self):
+        return self.CATEGORY_META.get(self.category, self.CATEGORY_META['system'])[1]
+
+    @property
+    def level_color(self):
+        return self.LEVEL_COLORS.get(self.level, 'primary')
 
     def __str__(self):
         return self.title
 
+class NotificationPreference(TimeStampedModel):
+    """تنظیمات شخصی اعلان هر کاربر."""
+    user_id = models.IntegerField(unique=True)
+    muted_categories = models.JSONField(default=list, blank=True)
+    show_toast = models.BooleanField(default=True)
 
+    def is_muted(self, category, level='info'):
+        return level != 'danger' and category in (self.muted_categories or [])
+
+    def __str__(self):
+        return f'تنظیمات اعلان کاربر {self.user_id}'
+    
 class PatientAttachment(models.Model):
     from_patient = models.ForeignKey(
         'Patient',

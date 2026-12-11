@@ -205,12 +205,14 @@ REST_FRAMEWORK = {
 
 ASGI_APPLICATION = 'config.asgi.application'
 
-# برای شروع ساده (بدون Redis):
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels.layers.InMemoryChannelLayer'
-    }
-}
+REDIS_URL = os.environ.get('REDIS_URL')
+if REDIS_URL:
+    CHANNEL_LAYERS = {'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': [REDIS_URL]},
+    }}
+else:
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 15000
 

@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from .models import FOLLOWUP_REASONS, FollowUp, SatisfactionResponse
 from .services import log_event
+from django.urls import reverse
+from apps.core.notifications import notify_users
 
 _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
@@ -74,6 +76,11 @@ def create_followup(*, reason, due_date, patient=None, user=None, description=''
     if fu.description:
         lines.append(fu.description)
     _log(fu, 'followup_created', user, f'پیگیری: {fu.reason_label}', '\n'.join(lines))
+    if assigned_to and assigned_to != user and source == FollowUp.SOURCE_MANUAL:
+        notify_users([assigned_to], title='پیگیری جدید به شما سپرده شد',
+                     message=f'{fu.reason_label} — {fu.display_name} (سررسید {_j(due_date)})',
+                     url=reverse('crm:followup-list') + '?assignee=me',
+                     category='followup', level='info')
     return fu
 
 
