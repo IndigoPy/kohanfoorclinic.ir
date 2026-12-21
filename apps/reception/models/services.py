@@ -3,6 +3,7 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.db.models import UniqueConstraint, Index
 from .patient import TimeStampedModel, SoftDeleteModel
+from decimal import Decimal
 
 # =============================
 # Service Categories
@@ -179,6 +180,7 @@ class ServiceSizePrice(TimeStampedModel):
 # =============================
 
 class Design(TimeStampedModel, SoftDeleteModel):
+    KIND_CHOICES = (('design', 'طراحی'), ('cover', 'روکش'))
 
     name = models.CharField(max_length=200)
 
@@ -206,10 +208,37 @@ class Design(TimeStampedModel, SoftDeleteModel):
         related_name="designs"
     )
 
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default='design', db_index=True)
+    has_coefficient = models.BooleanField(
+        default=False, verbose_name="ضریب دارد؟",
+        help_text="اگر فعال باشد، قیمت نهایی = قیمت واحد × ضریبی که درمانگر تعیین می‌کند")
+    coefficient_unit = models.CharField(
+        max_length=30, blank=True, verbose_name="واحد ضریب",
+        help_text="مثلاً: سانتی‌متر، عدد، میلی‌متر")
+    default_coefficient = models.DecimalField(max_digits=6, decimal_places=2, default=1)
+
+    def line(self, coefficient=None):
+        """→ (قیمت واحد، ضریب، قیمت نهایی هر واحد قلم)"""
+        coef = Decimal('1')
+        if self.has_coefficient:
+            coef = Decimal(str(coefficient)) if coefficient not in (None, '') else self.default_coefficient
+        return self.price, coef, (self.price * coef).quantize(Decimal('1'))
+    
     def __str__(self):
         return self.name
 
 
+class ServiceDefaultDesign(models.Model):
+    """طراحی/روکش‌هایی که هنگام افزودن این خدمت در معاینه، پیش‌فرض تیک می‌خورند."""
+    SIDE_CHOICES = (('', 'هر دو پا'), ('left', 'چپ'), ('right', 'راست'))
+    service = models.ForeignKey(Services, on_delete=models.CASCADE, related_name='default_designs')
+    design = models.ForeignKey(Design, on_delete=models.CASCADE, related_name='+')
+    side = models.CharField(max_length=10, blank=True, default='', choices=SIDE_CHOICES)
+    coefficient = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        unique_together = ('service', 'design', 'side')
+        
 # =============================
 # Dynamic Fields for Services
 # =============================
@@ -257,6 +286,8 @@ class ServiceDynamicField(TimeStampedModel):
         default=False, 
         verbose_name="اجباری است؟"
     )
+    
+    default_value = models.CharField(max_length=200, blank=True, verbose_name="مقدار پیش‌فرض")
 
     def __str__(self):
         return f"{self.service.name} - {self.label}"

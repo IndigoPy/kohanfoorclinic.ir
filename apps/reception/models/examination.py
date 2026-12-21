@@ -3,6 +3,8 @@ from django.db import models
 from .patient import TimeStampedModel, Patient
 from .services import Design
 from django.utils import timezone
+import jdatetime
+from ..utils import add_jalali_months
 
 # =============================
 # Observations
@@ -69,6 +71,9 @@ class Exercises(TimeStampedModel):
 # =============================
 
 class Examination(TimeStampedModel):
+    NEXT_VISIT_CHOICES = ((3, '۳ ماه'), (4, '۴ ماه'), (6, '۶ ماه'), (8, '۸ ماه'), (12, '۱۲ ماه'))
+    next_visit_months = models.PositiveSmallIntegerField(
+        null=True, blank=True, choices=NEXT_VISIT_CHOICES, verbose_name="معاینه بعدی (حدودی)")
 
     patient = models.ForeignKey(
         Patient,
@@ -151,6 +156,20 @@ class Examination(TimeStampedModel):
         # اگر full_name یک متد یا پراپرتی در مدل Patient است، همین ساختار صحیح است.
         return f"Examination - {self.patient.full_name}"
 
+    @property
+    def next_visit_date(self):
+        if not self.next_visit_months:
+            return None
+        return add_jalali_months(timezone.localtime(self.exam_date).date(), self.next_visit_months)
+
+    @property
+    def next_visit_label(self):
+        d = self.next_visit_date
+        if not d:
+            return ''
+        names = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند']
+        j = jdatetime.date.fromgregorian(date=d)
+        return f'حدود {names[j.month-1]} {j.year}'.translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
 
 # =============================
 # Measurement

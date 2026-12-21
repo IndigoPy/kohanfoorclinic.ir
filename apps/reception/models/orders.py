@@ -560,6 +560,10 @@ class OrderItemDesign(TimeStampedModel):
 
     side = models.CharField(max_length=10, blank=True, null=True, choices=[('left', 'چپ'), ('right', 'راست')])
 
+    coefficient = models.DecimalField(max_digits=6, decimal_places=2, default=1)
+    unit_price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # price_at_order = قیمت نهایی هر واحد قلم (= unit_price_at_order × coefficient)
+
     def __str__(self):
         return f"{self.design} x {self.quantity}"
 
@@ -596,7 +600,14 @@ class OrderService:
             return timezone.make_aware(gregorian_dt) if timezone.is_naive(gregorian_dt) else gregorian_dt
         except Exception:
             return order_datetime
-
+    @classmethod
+    def _design_amounts(cls, d):
+        unit = cls._dec(d.get('unit_price', d.get('price')))
+        coef = cls._dec(d.get('coefficient', 1))
+        if coef <= 0:
+            raise ValueError('ضریب طراحی باید بزرگ‌تر از صفر باشد.')
+        return unit, coef, (unit * coef).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+    
     @classmethod
     @transaction.atomic
     def create_or_update_from_wizard(cls, order_data, is_draft=True):
@@ -653,7 +664,7 @@ class OrderService:
             unit_price = cls._dec(item.get('unit_price'))
             discount = cls._dec(item.get('discount'))
             designs = [d for d in (item.get('designs') or []) if d.get('design_id')]
-            designs_unit_total = sum((cls._dec(d.get('price')) for d in designs), Decimal('0'))
+            designs_unit_total = sum((cls._design_amounts(d)[2] for d in designs), Decimal('0'))
 
             if unit_price < 0 or discount < 0:
                 raise ValueError('قیمت و تخفیف نمی‌توانند منفی باشند.')
@@ -718,7 +729,7 @@ class OrderService:
                 )
 
             # قیمت جدول سایز فقط وقتی پذیرش قیمتی وارد نکرده
-            if order_item.price_at_order == 0:
+            if order_item.price_at_order in (0, service.unit_price):   # منشی دستی تغییرش نداده
                 order_item.calculate_price()
                 order_item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
 

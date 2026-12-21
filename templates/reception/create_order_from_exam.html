@@ -259,6 +259,9 @@
 <script>
 $(function () {
   'use strict';
+  const numF = v => { const n = parseFloat(toEn(v).replace('٫', '.').replace(/[^\d.]/g, '')); return isNaN(n) ? 0 : n; };
+  const designLine = d => Math.round(d.unit_price * (d.has_coefficient ? d.coefficient : 1));
+  const designSum  = it => it.designs.reduce((s, d) => s + (d.design_id ? designLine(d) : 0), 0);
 
   /* ───────── داده‌ها و تنظیمات ───────── */
   const readJSON = id => JSON.parse(document.getElementById(id).textContent || 'null');
@@ -315,10 +318,17 @@ $(function () {
     it.unit_price = Math.round(it.unit_price || 0);
     it.discount = Math.round(it.discount || 0);
     it.quantity = Math.max(1, parseInt(it.quantity, 10) || 1);
-    it.designs = (it.designs || []).map(d => ({
-      design_id: d.design_id || '', name: d.name || '',
-      price: Math.round(d.price || 0), side: d.side || ''
-    }));
+    it.designs = (it.designs || []).map(d => {
+    const info = desMap[d.design_id] || {};
+    return {
+      design_id: d.design_id || '', name: d.name || '', side: d.side || '',
+      unit_price: Math.round(d.unit_price != null ? d.unit_price : (d.price || 0)),
+      coefficient: d.coefficient != null ? Number(d.coefficient) : 1,
+      has_coefficient: d.has_coefficient != null ? d.has_coefficient : !!info.has_coefficient,
+      unit_label: d.coefficient_unit != null ? d.coefficient_unit : (info.coefficient_unit || ''),
+      kind: d.kind || info.kind || 'design',
+    };
+});
     return it;
   }
 
@@ -342,17 +352,25 @@ $(function () {
   function designsHTML(it) {
     const dis = it.locked ? 'disabled' : '';
     const rows = it.designs.map((d, i) => `
-      <tr data-di="${i}">
-        <td style="min-width:200px"><select class="form-select form-select-sm" data-df="design_id" ${dis}>${designOptions(it, d)}</select></td>
-        <td style="width:130px"><select class="form-select form-select-sm" data-df="side" ${dis}>
-          <option value="" ${!d.side ? 'selected' : ''}>هر دو پا</option>
-          <option value="right" ${d.side === 'right' ? 'selected' : ''}>راست</option>
-          <option value="left" ${d.side === 'left' ? 'selected' : ''}>چپ</option></select></td>
-        <td style="width:190px"><div class="input-group input-group-sm">
-          <input type="text" class="form-control" inputmode="numeric" data-df="price" value="${fmt(d.price)}" ${dis}>
-          <span class="input-group-text">تومان</span></div></td>
-        <td style="width:40px">${it.locked ? '' : '<button type="button" class="icon-btn text-danger" data-act="del-design"><i class="fas fa-times"></i></button>'}</td>
-      </tr>`).join('');
+  <tr data-di="${i}">
+    <td style="min-width:190px">
+      <select class="form-select form-select-sm" data-df="design_id" ${dis}>${designOptions(it, d)}</select>
+      ${d.kind === 'cover' ? '<span class="badge bg-secondary mt-1">روکش</span>' : ''}
+    </td>
+    <td style="width:120px"><select class="form-select form-select-sm" data-df="side" ${dis}>
+      <option value="" ${!d.side ? 'selected' : ''}>هر دو پا</option>
+      <option value="right" ${d.side === 'right' ? 'selected' : ''}>راست</option>
+      <option value="left" ${d.side === 'left' ? 'selected' : ''}>چپ</option></select></td>
+    <td style="width:150px">${d.has_coefficient ? `
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" inputmode="decimal" data-df="coefficient" value="${d.coefficient}" ${dis}>
+        <span class="input-group-text">${esc(d.unit_label || '×')}</span></div>` : '<span class="text-muted">—</span>'}</td>
+    <td style="width:170px"><div class="input-group input-group-sm">
+      <input type="text" class="form-control" inputmode="numeric" data-df="unit_price" value="${fmt(d.unit_price)}" ${dis}>
+      <span class="input-group-text">واحد</span></div></td>
+    <td style="width:120px" class="fw-bold text-end"><span data-role="line">${fmt(designLine(d))}</span></td>
+    <td style="width:40px">${it.locked ? '' : '<button type="button" class="icon-btn text-danger" data-act="del-design"><i class="fas fa-times"></i></button>'}</td>
+  </tr>`).join('');
     return `
       <label class="form-label fw-bold">طراحی‌ها</label>
       <div class="table-responsive"><table class="table table-sm align-middle mb-1">
@@ -583,14 +601,21 @@ $(function () {
     dirty = true;
 
     if (f === 'design_id') {
-      d.design_id = Number(v) || '';
-      const info = desMap[d.design_id];
-      d.name = info ? info.name : ''; d.price = info ? Math.round(info.price) : 0;
-      $(this).closest('tr').find('[data-df=price]').val(fmt(d.price));
-    } else if (f === 'price') {
-      d.price = num(v); $(this).val(d.price ? fmt(d.price) : '');
-    } else { d.side = v; }
-    updateTotals(it);
+    d.design_id = Number(v) || '';
+    const info = desMap[d.design_id];
+    Object.assign(d, info ? {
+        name: info.name, unit_price: Math.round(info.price), kind: info.kind,
+        has_coefficient: info.has_coefficient, unit_label: info.coefficient_unit,
+        coefficient: info.default_coefficient,
+    } : { name: '', unit_price: 0, has_coefficient: false, coefficient: 1 });
+    renderCard(it); return;
+} else if (f === 'coefficient') {
+    d.coefficient = numF(v);
+} else if (f === 'unit_price') {
+    d.unit_price = num(v); $(this).val(d.unit_price ? fmt(d.unit_price) : '');
+} else { d.side = v; }
+$(this).closest('tr').find('[data-role=line]').text(fmt(designLine(d)));
+updateTotals(it);
   });
 
   $('#items').on('click', '[data-act]', function (e) {
@@ -616,7 +641,7 @@ $(function () {
         dirty = true; toast('success', 'قلم کپی شد.'); break;
       }
       case 'add-design':
-        it.designs.push({ design_id: '', name: '', price: 0, side: '' }); dirty = true; renderCard(it); break;
+        it.designs.push({ design_id: '', name: '', unit_price: 0, coefficient: 1, has_coefficient: false, unit_label: '', kind: 'design', side: '' });
       case 'del-design':
         it.designs.splice($(this).closest('tr').data('di'), 1); dirty = true; renderCard(it); break;
       case 'apply-suggested':
@@ -725,7 +750,8 @@ $(function () {
         delivery_date: it.delivery_date,
         notes: it.notes,
         designs: it.designs.filter(d => d.design_id).map(d => ({
-          design_id: d.design_id, price: d.price, side: d.side || null
+    design_id: d.design_id, unit_price: d.unit_price,
+    coefficient: d.has_coefficient ? d.coefficient : 1, side: d.side || null
         }))
       }))
     };

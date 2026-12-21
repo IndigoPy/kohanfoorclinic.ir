@@ -206,6 +206,7 @@ FOLLOWUP_REASONS = {
     'documents': 'تکمیل مدارک / اطلاعات',
     'reactivation': 'بازفعال‌سازی مراجع',
     'complaint': 'پیگیری نارضایتی',
+    'next_exam': 'یادآوری معاینه بعدی',
     'other': 'سایر',
 }
 

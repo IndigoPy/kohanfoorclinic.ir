@@ -12,6 +12,8 @@ from .models import FOLLOWUP_REASONS, FollowUp, SatisfactionResponse
 from .services import log_event
 from django.urls import reverse
 from apps.core.notifications import notify_users
+from datetime import timedelta
+
 
 _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
@@ -192,3 +194,23 @@ def cancel_followup(pk, *, user, note=''):
     _close(fu, FollowUp.STATUS_CANCELLED, user, note)
     _log(fu, 'followup_cancelled', user, f'پیگیری لغو شد: {fu.reason_label}', fu.result_note)
     return fu
+
+
+def sync_next_exam_followup(exam, user=None):
+    key = f'next_exam:{exam.pk}'
+    old = FollowUp.objects.filter(auto_key=key, status=FollowUp.STATUS_OPEN).first()
+    if not exam.next_visit_months:
+        if old:
+            cancel_followup(old.pk, user=user, note='زمان معاینه بعدی حذف شد')
+        return
+    due = max(timezone.localdate(), exam.next_visit_date - timedelta(days=14))  # دو هفته قبل از موعد
+    if old:
+        if old.due_date != due:
+            old.due_date = due
+            old.save(update_fields=['due_date'])
+        return
+    if FollowUp.objects.filter(auto_key=key).exists():   # قبلاً بسته شده؛ دوباره باز نکن
+        return
+    create_followup(reason='next_exam', due_date=due, patient=exam.patient, user=user,
+                    source=FollowUp.SOURCE_AUTO, auto_key=key,
+                    description=f'معاینه بعدی {exam.next_visit_label}؛ برای هماهنگی نوبت تماس بگیرید.')

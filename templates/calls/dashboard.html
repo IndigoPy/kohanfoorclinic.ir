@@ -795,7 +795,7 @@
                         </td>
                         
                         <td>
-                            <form method="post" action="{% url 'set_tag' %}" class="action-group">
+                            <form method="post" action="{% url 'calls:set_tag' %}" class="action-group">
                                 {% csrf_token %}
                                 <input type="hidden" name="number" value="{{ call.number }}">
                                 <input type="hidden" name="name" value="{{ call.name|default:'' }}">

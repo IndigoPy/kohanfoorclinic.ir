@@ -246,9 +246,10 @@
     position: relative;
 }
 
-.design-checkbox-item input {
-    display: none;
-}
+.design-checkbox-item input[type=checkbox] { display: none; }
+.design-checkbox-item .coef-wrap { display: none; align-items: center; gap: 6px; margin-top: 6px; }
+.design-checkbox-item input[type=checkbox]:checked ~ .coef-wrap { display: flex; }
+.coef-wrap input { max-width: 80px; text-align: center; }
 
 .design-checkbox-label {
     display: flex;
@@ -477,7 +478,18 @@
                             </div>
                         </div>
                     </div>
-
+                    <div class="form-section">
+                    <h4 class="section-title"><i class="fas fa-calendar-check"></i> معاینه بعدی (حدودی)</h4>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input type="radio" class="btn-check" name="next_visit_months" id="nv0" value="" {% if not exam.next_visit_months %}checked{% endif %}>
+                        <label class="btn btn-outline-secondary" for="nv0">تعیین نشده</label>
+                        {% for m, label in next_visit_choices %}
+                        <input type="radio" class="btn-check" name="next_visit_months" id="nv{{ m }}" value="{{ m }}" {% if exam.next_visit_months == m %}checked{% endif %}>
+                        <label class="btn btn-outline-primary" for="nv{{ m }}">{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                    {% if exam.next_visit_months %}<div class="small text-muted mt-2">{{ exam.next_visit_label }}</div>{% endif %}
+                    </div>
                     <div class="sticky-actions">
                         <a href="{% url 'reception:patient-detail' patient.id %}" class="btn-action btn-cancel">انصراف</a>
                         <button type="submit" class="btn-action btn-save"><i class="fas fa-check"></i> ثبت و ذخیره</button>
@@ -499,7 +511,7 @@
 {{ dynamic_fields|json_script:"dynamic-fields-data" }}
 {{ designs_data|json_script:"designs-data" }}
 {{ exercises|json_script:"exercises-data" }}
-
+{{ service_defaults|json_script:"service-defaults-data" }}
 <!-- داده‌های حالت ویرایش (Edit Mode Data) -->
 {{ selected_observations|default:"[]"|json_script:"selected-obs-data" }}
 {{ selected_exercises|default:"[]"|json_script:"selected-ex-data" }}
@@ -518,6 +530,8 @@
 <script src="{% static 'js/jalali-datepicker.js' %}"></script>
 <script>
 $(document).ready(function () {
+
+const serviceDefaults = JSON.parse(document.getElementById('service-defaults-data')?.textContent || '{}');
 
     if (typeof jalaliDatepicker !== 'undefined') {
     jalaliDatepicker.startWatch({
@@ -641,7 +655,13 @@ $('#exam-date').on('focus click', function() {
             return;
         }
 
-        container.empty();
+        container.find('#empty-services-state').remove();
+        container.find('.service-card').each(function () {
+            const sid = this.id.replace('card_srv_', '');
+            if (!selectedServiceIds.map(String).includes(sid)) $(this).remove();
+        });
+        // و داخل حلقه‌ی selectedServiceIds.forEach، اول از همه:
+        if ($(`#card_srv_${serviceId}`).length) return;
 
         selectedServiceIds.forEach(serviceId => {
             const service = servicesArray.find(s => String(s.id) === String(serviceId));
@@ -675,36 +695,27 @@ $('#exam-date').on('focus click', function() {
     d.service_ids && d.service_ids.map(String).includes(String(service.id))
 );
 
-function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
-    if (!validDesigns.length) {
-        return `<div class="text-muted small">برای این خدمت طراحی ثبت نشده است.</div>`;
-    }
-
-    return `
-        <div class="design-checkbox-grid">
-            ${validDesigns.map(d => {
-                const checked = selectedIds.map(String).includes(String(d.id)) ? 'checked' : '';
-                const disabledAttr = disabled ? 'disabled' : '';
-
-                return `
-                    <div class="design-checkbox-item">
-                        <input 
-                            type="checkbox" 
-                            id="${inputName}_${d.id}" 
-                            name="${inputName}" 
-                            value="${d.id}" 
-                            ${checked} 
-                            ${disabledAttr}
-                        >
-                        <label class="design-checkbox-label" for="${inputName}_${d.id}">
-                            ${d.name}
-                        </label>
-                    </div>
-                `;
-            }).join('')}
-        </div>
-    `;
+function renderDesignCheckboxes(catId, sideKey, disabled = false) {
+    const inputName = sideKey === 'both' ? `designs_${catId}` : `designs_${catId}_${sideKey}`;
+    const item = d => `
+      <div class="design-checkbox-item">
+        <input type="checkbox" id="${inputName}_${d.id}" name="${inputName}" value="${d.id}" ${disabled ? 'disabled' : ''}>
+        <label class="design-checkbox-label" for="${inputName}_${d.id}">${d.name}</label>
+        ${d.has_coefficient ? `
+        <div class="coef-wrap">
+          <input type="text" inputmode="decimal" class="form-control form-control-sm"
+                 name="coef_${catId}_${sideKey}_${d.id}" value="${d.default_coefficient}" placeholder="ضریب">
+          <span class="small text-muted">${d.coefficient_unit || ''}</span>
+        </div>` : ''}
+      </div>`;
+    const group = (title, arr) => arr.length
+        ? `<div class="small fw-bold text-muted mt-2 mb-1">${title}</div>
+           <div class="design-checkbox-grid">${arr.map(item).join('')}</div>` : '';
+    if (!validDesigns.length) return `<div class="text-muted small">برای این خدمت طراحی ثبت نشده است.</div>`;
+    return group('طراحی‌ها', validDesigns.filter(d => d.kind !== 'cover')) +
+           group('روکش', validDesigns.filter(d => d.kind === 'cover'));
 }
+
 
 
             let html = `
@@ -725,7 +736,7 @@ function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
                         <hr class="my-4">
                     <div id="unified_${safeId}">
                         <label class="form-label">طراحی و مشخصات (هر دو پا مشترک)</label>
-                        ${renderDesignCheckboxes(`designs_${safeId}`)}
+                        ${renderDesignCheckboxes(safeId, 'both')}
                     </div>
 
                     <div id="separated_${safeId}" class="row g-4" style="display: none;">
@@ -743,7 +754,7 @@ function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
                                     </button>
                                 </div>
 
-                                ${renderDesignCheckboxes(`designs_${safeId}_right`, [], true)}
+                                ${renderDesignCheckboxes(safeId, 'right', true)}
                             </div>
                         </div>
 
@@ -760,7 +771,7 @@ function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
                                         کپی به راست
                                     </button>
                                 </div>
-                                ${renderDesignCheckboxes(`designs_${safeId}_left`, [], true)}
+                                ${renderDesignCheckboxes(safeId, 'left', true)}
                             </div>
                         </div>
                     </div>
@@ -788,7 +799,9 @@ function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
                         $(`input[name="${inputName}"][value="${value}"]`).prop('checked', true);
                     });
                 }
-
+                Object.entries(pData.design_coefs || {}).forEach(([sk, map]) =>
+    Object.entries(map).forEach(([id, v]) =>
+        $(`input[name="coef_${safeId}_${sk}_${id}"]`).val(v)));
                 if (pData.is_separated || pData.designs_left || pData.designs_right) {
                     $(`.separate-sides-toggle[data-target="${safeId}"]`)
                         .prop('checked', true)
@@ -800,6 +813,31 @@ function renderDesignCheckboxes(inputName, selectedIds = [], disabled = false) {
                     checkDesignInputs(`designs_${safeId}`, pData.designs);
                 }
 
+            }else {
+                function applyDefaults(service, safeId) {
+    dynamicFields
+      .filter(f => String(f.service_id) === String(service.id) && f.default_value)
+      .forEach(f => {
+          const el = $(`[name="dyn_${safeId}_${f.name}"]`);
+          if (f.field_type === 'checkbox') el.prop('checked', f.default_value === 'true');
+          else el.val(f.default_value);
+      });
+
+    const def = serviceDefaults[service.id];
+    if (!def) return;
+    const hasSide = def.designs.some(d => d.side);
+    if (hasSide) $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
+
+    def.designs.forEach(d => {
+        const sides = d.side ? [d.side] : (hasSide ? ['left', 'right'] : ['both']);
+        sides.forEach(sk => {
+            const name = sk === 'both' ? `designs_${safeId}` : `designs_${safeId}_${sk}`;
+            $(`input[name="${name}"][value="${d.design_id}"]`).prop('checked', true);
+            if (d.coefficient != null)
+                $(`input[name="coef_${safeId}_${sk}_${d.design_id}"]`).val(d.coefficient);
+        });
+    });
+}
             }
         });
     }
@@ -997,6 +1035,11 @@ $(document).on('change', '.separate-sides-toggle', function() {
             const currentValue = String($(this).val());
             $(this).prop('checked', selectedValues.includes(currentValue));
         });
+
+        selectedValues.forEach(id => {
+    const v = $(`input[name="coef_${targetId}_${from}_${id}"]`).val();
+    if (v != null) $(`input[name="coef_${targetId}_${to}_${id}"]`).val(v);
+});
     });
 
 

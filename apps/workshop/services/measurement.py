@@ -92,19 +92,23 @@ def request_measurement(*, exam, user):
             continue
 
         quantity = _safe_int(entry.get('quantity'))
-        price = Decimal('0') if service.has_size else (service.unit_price or Decimal('0'))
+        price = service.unit_price or Decimal('0') 
         item = OrderItem.objects.create(
             order=order, service=service, quantity=quantity,
             dynamic_fields=entry.get('dynamic_fields') or {},
             status='draft', price_at_order=price,
             specs_status='pending',
         )
-        for side, key in ((None, 'designs'), ('left', 'designs_left'), ('right', 'designs_right')):
+        
+        coefs = entry.get('design_coefs') or {}
+        for side, key, ck in ((None, 'designs', 'both'), ('left', 'designs_left', 'left'),
+                            ('right', 'designs_right', 'right')):
             for design in Design.objects.filter(id__in=entry.get(key) or []):
+                unit, coef, line = design.line((coefs.get(ck) or {}).get(str(design.id)))
                 OrderItemDesign.objects.create(
                     order=order, order_item=item, design=design, quantity=quantity,
-                    price_at_order=design.price, cost_at_order=design.cost, side=side,
-                )
+                    price_at_order=line, unit_price_at_order=unit, coefficient=coef,
+                    cost_at_order=design.cost * coef, side=side)
 
     if not order.items.exists():
         raise ValueError('در این معاینه خدمتی تجویز نشده است.')
@@ -127,7 +131,7 @@ def sync_measurement_status(order, user=None):
         return False
 
     for item in items:                      # قیمت پیشنهادی از جدول سایز
-        if item.price_at_order == 0:
+        if item.price_at_order in (0, item.service.unit_price):
             item.calculate_price()
             item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
 

@@ -88,3 +88,11 @@ def parse_jalali_date(raw):
         return jdatetime.date(y, m, d).togregorian()
     except (ValueError, TypeError, AttributeError):
         return None
+
+def add_jalali_months(d, months):
+    """date میلادی → date میلادی؛ ماه‌ها به‌صورت شمسی اضافه می‌شود."""
+    j = jdatetime.date.fromgregorian(date=d)
+    idx = j.month - 1 + months
+    y, m = j.year + idx // 12, idx % 12 + 1
+    last = 31 if m <= 6 else 30 if m <= 11 else (30 if jdatetime.date.isleap(y) else 29)
+    return jdatetime.date(y, m, min(j.day, last)).togregorian()

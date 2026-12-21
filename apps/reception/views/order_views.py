@@ -71,6 +71,7 @@ def _item_payload(**kw):
         'specs_status': 'pending', 'specs': None, 'suggested_price': None,
         'designs': [], 'source': 'manual',
         'send_to_confirmed': False,
+        'default_price': None
     }
     data.update(kw)
     return data
@@ -100,13 +101,16 @@ def _items_from_order(order):
             specs=_specs_summary(item) if has_schema else None,
             suggested_price=float(suggested) if suggested is not None else None,
             send_to_confirmed=item.send_to_confirmed,
-            
+            default_price=float(svc.unit_price or 0),
             designs=[{
-                'design_id': d.design_id, 'name': d.design.name,
-                'price': float(d.price_at_order), 'side': d.side or '',
-            } for d in item.designs.all()],
+                    'design_id': d.design_id, 'name': d.design.name, 'kind': d.design.kind,
+                    'has_coefficient': d.design.has_coefficient, 'coefficient_unit': d.design.coefficient_unit,
+                    'unit_price': float(d.unit_price_at_order or d.price_at_order),   # سفارش‌های قدیمی
+                    'coefficient': float(d.coefficient), 'price': float(d.price_at_order),
+                    'side': d.side or '',
+                } for d in item.designs.all()],
             source='order',
-        ))
+                        ))
     return payload
 
 
@@ -130,10 +134,11 @@ def _items_from_exam(exam):
             continue
 
         designs = []
-        for side, key in (('', 'designs'), ('left', 'designs_left'), ('right', 'designs_right')):
+        coefs = entry.get('design_coefs') or {}
+        for side, key, ck in (('', 'designs', 'both'), ('left', 'designs_left', 'left'),
+                            ('right', 'designs_right', 'right')):
             for d in Design.objects.filter(id__in=entry.get(key) or []):
-                designs.append({'design_id': d.id, 'name': d.name,
-                                'price': float(d.price), 'side': side})
+                designs.append(_design_payload(d, (coefs.get(ck) or {}).get(str(d.id)), side))
         try:
             quantity = max(1, int(entry.get('quantity') or 1))
         except (TypeError, ValueError):
@@ -141,7 +146,8 @@ def _items_from_exam(exam):
 
         payload.append(_item_payload(
             service_id=svc.id, service_name=svc.name, quantity=quantity,
-            unit_price=0 if svc.has_size else float(svc.unit_price or 0),
+            unit_price=float(svc.unit_price or 0),
+            default_price=float(svc.unit_price or 0),   
             status='pending', has_size=svc.has_size,
             has_schema=bool(svc.measurements.all()) or bool(svc.dynamic_fields.all()),
             designs=designs, source='exam',
@@ -181,7 +187,10 @@ def _wizard_context(*, patient, exam=None, order=None):
         'designs_data': [{
             'id': d.id, 'name': d.name, 'price': float(d.price or 0),
             'service_ids': [s.id for s in d.services.all()],
+            'kind': d.kind, 'has_coefficient': d.has_coefficient,
+            'coefficient_unit': d.coefficient_unit, 'default_coefficient': float(d.default_coefficient),
         } for d in designs],
+        
     }
 
 
@@ -1289,3 +1298,9 @@ def apply_suggested_price(request, item_id):
     order.update_payment_status()
     messages.success(request, f'قیمت از {old:,.0f} به {price:,.0f} تومان تغییر کرد.')
     return back
+
+def _design_payload(d, coef=None, side=''):
+    unit, c, line = d.line(coef)
+    return {'design_id': d.id, 'name': d.name, 'kind': d.kind,
+            'has_coefficient': d.has_coefficient, 'coefficient_unit': d.coefficient_unit,
+            'unit_price': float(unit), 'coefficient': float(c), 'price': float(line), 'side': side}
