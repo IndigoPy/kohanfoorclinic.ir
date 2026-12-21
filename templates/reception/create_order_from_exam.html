@@ -327,12 +327,12 @@ $(function () {
       has_coefficient: d.has_coefficient != null ? d.has_coefficient : !!info.has_coefficient,
       unit_label: d.coefficient_unit != null ? d.coefficient_unit : (info.coefficient_unit || ''),
       kind: d.kind || info.kind || 'design',
+      default_price: null,
     };
 });
     return it;
   }
 
-  const designSum = it => it.designs.reduce((s, d) => s + (d.design_id ? d.price : 0), 0);
   const itemTotal = it => Math.max(0, (it.unit_price + designSum(it) - it.discount) * it.quantity);
   const byEl = el => { const uid = $(el).closest('.item-card').data('uid'); return items.find(i => i.uid === uid); };
   const cardOf = it => $('#card-' + it.uid);
@@ -374,7 +374,16 @@ $(function () {
     return `
       <label class="form-label fw-bold">طراحی‌ها</label>
       <div class="table-responsive"><table class="table table-sm align-middle mb-1">
-        <thead class="table-light"><tr><th>طراحی</th><th>پا</th><th>قیمت (هر واحد)</th><th></th></tr></thead>
+        <thead class="table-light">
+  <tr>
+    <th>طراحی</th>
+    <th>پا</th>
+    <th>ضریب</th>
+    <th>قیمت واحد</th>
+    <th>جمع</th>
+    <th></th>
+  </tr>
+</thead>
         <tbody>${rows || '<tr><td colspan="4" class="text-muted small">طراحی‌ای ثبت نشده است.</td></tr>'}</tbody>
       </table></div>
       ${it.locked ? '' : '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="add-design"><i class="fas fa-plus me-1"></i> ردیف طراحی</button>'}`;
@@ -407,6 +416,12 @@ $(function () {
   }
 
   function hintHTML(it) {
+    if (!it.locked && it.default_price != null && it.default_price > 0 && it.default_price !== it.unit_price) {
+    return `<div class="alert alert-light border py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <span>قیمت پیش‌فرض این خدمت <strong>${fmt(it.default_price)}</strong> تومان است.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-act="reset-price">بازگرداندن به پیش‌فرض</button></div>`
+      + (/* ادامه‌ی منطق قبلی پیشنهاد جدول سایز */ '');
+}
     if (it.suggested_price !== null && it.suggested_price !== undefined &&
         Math.round(it.suggested_price) !== it.unit_price && !it.locked) {
       return `<div class="alert alert-warning py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -582,6 +597,7 @@ $(function () {
           it.service_name = s.name; it.has_size = s.has_size; it.has_schema = s.has_schema;
           it.specs_status = s.has_schema ? 'pending' : 'completed'; it.specs = null; it.suggested_price = null;
           it.unit_price = Math.round(s.price || 0);
+          it.default_price = Math.round(s.price || 0);
         } else { it.service_name = ''; }
         renderCard(it); return;
       }
@@ -641,11 +657,16 @@ updateTotals(it);
         dirty = true; toast('success', 'قلم کپی شد.'); break;
       }
       case 'add-design':
-        it.designs.push({ design_id: '', name: '', unit_price: 0, coefficient: 1, has_coefficient: false, unit_label: '', kind: 'design', side: '' });
+      it.designs.push({ design_id: '', name: '', unit_price: 0, coefficient: 1, has_coefficient: false, unit_label: '', kind: 'design', side: '' });
+      dirty = true; renderCard(it); break;
       case 'del-design':
-        it.designs.splice($(this).closest('tr').data('di'), 1); dirty = true; renderCard(it); break;
+        it.designs.splice($(this).closest('tr').data('di'), 1);
+        dirty = true; renderCard(it); break;
       case 'apply-suggested':
         it.unit_price = Math.round(it.suggested_price); dirty = true;
+        cardOf(it).find('[data-f=unit_price]').val(fmt(it.unit_price)); updateTotals(it); break;
+      case 'reset-price':
+        it.unit_price = Math.round(it.default_price); dirty = true;
         cardOf(it).find('[data-f=unit_price]').val(fmt(it.unit_price)); updateTotals(it); break;
     }
   });
@@ -701,10 +722,10 @@ updateTotals(it);
         <td class="text-end text-info">${fmt(designSum(it))}</td>
         <td class="text-end fw-bold text-success">${fmt(itemTotal(it))}</td></tr>`);
       if (it.item_id && it.has_schema && !it.send_to_confirmed)
-        warns.push(`نحوه ساخت «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است.`);
-      if (it.unit_price + designSum(it) === 0) warns.push(`قیمت «${esc(it.service_name)}» صفر است.`);
+        warns.push`نحوه ساخت «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است.`;
+      if (it.unit_price + designSum(it) === 0) warns.push`قیمت «${esc(it.service_name)}» صفر است.`;
       if (it.has_schema && it.specs_status !== 'completed')
-        warns.push(`مشخصات «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است (بعد از ثبت، کارگاه تکمیل می‌کند).`);
+        warns.push`مشخصات «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است (بعد از ثبت، کارگاه تکمیل می‌کند).`;
     });
     $('#review-warnings').html(warns.length
       ? `<div class="alert alert-warning small"><strong>توجه:</strong><ul class="mb-0">${warns.map(w => `<li>${w}</li>`).join('')}</ul></div>` : '');

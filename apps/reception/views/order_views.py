@@ -1,33 +1,32 @@
 # reception/views/order_views
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from ..models import *
-from apps.core.decorators import group_required
-from django.http import JsonResponse
-from decimal import Decimal
 import json
-from django.db import transaction
-from collections import defaultdict
-from ..models.orders import OrderService
-from django.views.decorators.http import require_POST
-from decimal import Decimal, InvalidOperation
-import jdatetime
-from django.utils import timezone
-from django.core.serializers.json import DjangoJSONEncoder
 import logging
-from django.http import Http404
-from ..utils import to_persian_date_str
-from apps.workshop.services.specs import get_spec_context
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import JsonResponse
-import json
+from django.db.models import Sum
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.core.decorators import group_required
+from apps.workshop.services.specs import get_spec_context
+
+from ..models import *  # noqa: F401,F403
+from ..models.orders import OrderService
+from ..models.services import compute_item_price
+from ..utils import to_persian_date_str
 
 logger = logging.getLogger(__name__)
 
+
 def is_manager(user):
-    """فقط سوپریوزر یا عضو گروه Manager اجازه ویرایش/حذف تراکنش دارد"""
+    """فقط سوپریوزر یا عضو گروه Examiner اجازه ویرایش/حذف تراکنش دارد"""
     return user.is_superuser or user.groups.filter(name='Examiner').exists()
+
 
 # =====================================================================
 # ویزارد ثبت سفارش: توابع مشترک
@@ -71,23 +70,49 @@ def _item_payload(**kw):
         'specs_status': 'pending', 'specs': None, 'suggested_price': None,
         'designs': [], 'source': 'manual',
         'send_to_confirmed': False,
-        'default_price': None
+        'default_price': None,
+        'base_price': 0,
+        'extras': [],
     }
     data.update(kw)
     return data
 
 
+def _design_payload(d, coef=None, side=''):
+    unit, c, line = d.line(coef)
+    return {
+        'design_id': d.id, 'name': d.name, 'kind': d.kind,
+        'has_coefficient': d.has_coefficient, 'coefficient_unit': d.coefficient_unit,
+        'unit_price': float(unit), 'coefficient': float(c), 'price': float(line),
+        'side': side,
+    }
+
+
+def _extras_payload(pr):
+    return [{'label': e['label'], 'amount': float(e['amount'])} for e in pr['extras']]
+
+
+def _has_schema(svc):
+    return bool(svc.measurements.all()) or bool(svc.dynamic_fields.all())
+
+
 def _items_from_order(order):
     items = (order.items
-             .select_related('service')
+             .select_related('service', 'variant')
              .prefetch_related('designs__design',
                                'service__measurements', 'service__dynamic_fields')
              .order_by('id'))
     payload = []
     for item in items:
         svc = item.service
-        has_schema = bool(svc.measurements.all()) or bool(svc.dynamic_fields.all())
+        has_schema = _has_schema(svc)
+        pr = item._pricing()
         suggested = item.suggested_size_price
+
+        # ریز قیمت فقط وقتی نشان داده می‌شود که با قیمت واقعی قلم بخواند
+        # (اگر منشی قیمت را دستی تغییر داده، ریز گمراه‌کننده است)
+        matches = round(pr['unit_price']) == round(item.price_at_order)
+
         payload.append(_item_payload(
             item_id=item.id, service_id=svc.id, service_name=svc.name,
             quantity=item.quantity,
@@ -102,15 +127,20 @@ def _items_from_order(order):
             suggested_price=float(suggested) if suggested is not None else None,
             send_to_confirmed=item.send_to_confirmed,
             default_price=float(svc.unit_price or 0),
+            base_price=float(pr['base']) if matches else 0,
+            extras=_extras_payload(pr) if matches else [],
             designs=[{
-                    'design_id': d.design_id, 'name': d.design.name, 'kind': d.design.kind,
-                    'has_coefficient': d.design.has_coefficient, 'coefficient_unit': d.design.coefficient_unit,
-                    'unit_price': float(d.unit_price_at_order or d.price_at_order),   # سفارش‌های قدیمی
-                    'coefficient': float(d.coefficient), 'price': float(d.price_at_order),
-                    'side': d.side or '',
-                } for d in item.designs.all()],
+                'design_id': d.design_id, 'name': d.design.name, 'kind': d.design.kind,
+                'has_coefficient': d.design.has_coefficient,
+                'coefficient_unit': d.design.coefficient_unit,
+                # سفارش‌های قدیمی unit_price_at_order ندارند
+                'unit_price': float(d.unit_price_at_order or d.price_at_order),
+                'coefficient': float(d.coefficient),
+                'price': float(d.price_at_order),
+                'side': d.side or '',
+            } for d in item.designs.all()],
             source='order',
-                        ))
+        ))
     return payload
 
 
@@ -135,21 +165,28 @@ def _items_from_exam(exam):
 
         designs = []
         coefs = entry.get('design_coefs') or {}
-        for side, key, ck in (('', 'designs', 'both'), ('left', 'designs_left', 'left'),
-                            ('right', 'designs_right', 'right')):
+        for side, key, ck in (('', 'designs', 'both'),
+                              ('left', 'designs_left', 'left'),
+                              ('right', 'designs_right', 'right')):
             for d in Design.objects.filter(id__in=entry.get(key) or []):
                 designs.append(_design_payload(d, (coefs.get(ck) or {}).get(str(d.id)), side))
+
         try:
             quantity = max(1, int(entry.get('quantity') or 1))
         except (TypeError, ValueError):
             quantity = 1
 
+        # قیمت پایه + گزینه‌های انتخاب‌شده‌ی درمانگر (نوع روکش، نوع کفی، ...)
+        pr = compute_item_price(svc, entry.get('dynamic_fields') or {})
+
         payload.append(_item_payload(
             service_id=svc.id, service_name=svc.name, quantity=quantity,
-            unit_price=float(svc.unit_price or 0),
-            default_price=float(svc.unit_price or 0),   
+            unit_price=float(pr['unit_price']),
+            default_price=float(svc.unit_price or 0),
+            base_price=float(pr['base']),
+            extras=_extras_payload(pr),
             status='pending', has_size=svc.has_size,
-            has_schema=bool(svc.measurements.all()) or bool(svc.dynamic_fields.all()),
+            has_schema=_has_schema(svc),
             designs=designs, source='exam',
         ))
     return payload
@@ -182,15 +219,15 @@ def _wizard_context(*, patient, exam=None, order=None):
         'services_data': [{
             'id': s.id, 'name': s.name, 'price': float(s.unit_price or 0),
             'has_size': s.has_size,
-            'has_schema': bool(s.measurements.all()) or bool(s.dynamic_fields.all()),
+            'has_schema': _has_schema(s),
         } for s in services],
         'designs_data': [{
             'id': d.id, 'name': d.name, 'price': float(d.price or 0),
             'service_ids': [s.id for s in d.services.all()],
             'kind': d.kind, 'has_coefficient': d.has_coefficient,
-            'coefficient_unit': d.coefficient_unit, 'default_coefficient': float(d.default_coefficient),
+            'coefficient_unit': d.coefficient_unit,
+            'default_coefficient': float(d.default_coefficient),
         } for d in designs],
-        
     }
 
 
@@ -247,7 +284,7 @@ def _wizard_post(request, *, patient, exam, order=None):
             if target is None and exam is not None and Order.objects.filter(
                     examination=exam, status='draft').exclude(measurement_status='none').exists():
                 raise ValueError('این معاینه در جریان اندازه‌گیری کارگاه است؛ از همان پرونده ادامه دهید.')
-            
+
             order_data.update(
                 order_id=target.id if target else None,
                 patient=patient,
@@ -264,10 +301,11 @@ def _wizard_post(request, *, patient, exam, order=None):
         logger.exception('wizard order save failed')
         return _json_error('خطای غیرمنتظره در ذخیره‌ی سفارش. لطفاً دوباره تلاش کنید.', 500)
 
-    return JsonResponse({'status': 'saved' if is_draft else 'success',
-                     'order_id': saved.id,
-                     'item_ids': getattr(saved, 'saved_item_ids', [])})
-    
+    return JsonResponse({
+        'status': 'saved' if is_draft else 'success',
+        'order_id': saved.id,
+        'item_ids': getattr(saved, 'saved_item_ids', []),
+    })
 
 
 # =====================================================================
@@ -334,316 +372,11 @@ def edit_order(request, order_id):
 
     return render(request, 'reception/create_order_from_exam.html',
                   _wizard_context(patient=order.patient, exam=order.examination, order=order))
-# def _json_for_script(data):
-#     """JSON امن برای قرار گرفتن داخل <script>."""
-#     return json.dumps(data, cls=DjangoJSONEncoder).replace('</', '<\\/')
 
 
-# def _wizard_static_data():
-#     services_data = {
-#         sp.id: {
-#             'name': sp.name,
-#             'price': float(sp.unit_price or 0),
-#             'has_size': bool(sp.has_size),
-#         }
-#         for sp in Services.objects.all()
-#     }
-
-#     designs_data = {
-#         dp.id: {
-#             'name': dp.name,
-#             'price': float(dp.price or 0),
-#             'priority': dp.priority,
-#             'service_ids': [s.id for s in dp.services.all()],
-#         }
-#         for dp in Design.objects.prefetch_related('services')
-#     }
-
-#     dynamic_fields = defaultdict(list)
-#     for df in ServiceDynamicField.objects.all():
-#         dynamic_fields[df.service_id].append({
-#             'name': df.name,
-#             'label': df.label,
-#             'field_type': df.field_type,
-#             'choices': [c.strip() for c in (df.dropdown_options or '').split(',') if c.strip()],
-#             'is_required': df.is_required,
-#         })
-
-#     measurement_schema = defaultdict(list)
-#     for m in ServiceMeasurements.objects.all():
-#         measurement_schema[str(m.service_id)].append({
-#             'name': m.name,
-#             'label': m.label,
-#             'type': m.field_type,
-#             'required': m.is_required,
-#             'options': [o.strip() for o in (m.dropdown_options or '').split(',') if o.strip()],
-#         })
-
-#     return {
-#         'services_data': _json_for_script(services_data),
-#         'designs_data': _json_for_script(designs_data),
-#         'dynamic_fields_schema': dict(dynamic_fields),
-#         'measurement_schema': _json_for_script(measurement_schema),
-#     }
-
-# @group_required('Reception')
-# @login_required
-# def create_order_from_exam(request, exam_id):
-#     exam = get_object_or_404(
-#         Examination.objects.select_related('patient'),
-#         id=exam_id
-#     )
-#     patient = exam.patient
-#     if request.method == 'GET':
-#         measured = (Order.objects
-#                     .filter(examination=exam, status='draft')
-#                     .exclude(measurement_status='none')
-#                     .order_by('-id').first())
-#         if measured:
-#             if measured.measurement_status == 'requested':
-#                 messages.warning(
-#                     request,
-#                     'این معاینه برای اندازه‌گیری به کارگاه ارسال شده و هنوز برنگشته است.')
-#                 return redirect('reception:patient-detail', patient_id=patient.id)
-#             return redirect('reception:edit-order', order_id=measured.id)
-#     # ==================== داده‌های اولیه برای فرانت ====================
-#     services_data = {
-#         sp.id: {
-#             'name': getattr(sp, 'name', getattr(sp, 'title', 'نامشخص')),
-#             'price': float(getattr(sp, 'unit_price', 0) or 0)
-#         }
-#         for sp in Services.objects.all()
-#     }
-
-#     designs_data = {
-#         dp.id: {
-#             'name': getattr(dp, 'name', 'نامشخص'),
-#             'price': float(getattr(dp, 'price', 0) or 0)
-#         }
-#         for dp in Design.objects.all()
-#     }
-
-#     dynamic_fields_dict = defaultdict(list)
-
-#     for df in ServiceDynamicField.objects.all():
-#         choices_list = [
-#             c.strip()
-#             for c in (df.dropdown_options or '').split(',')
-#             if c.strip()
-#         ]
-
-#         dynamic_fields_dict[df.service_id].append({
-#             'name': df.name,
-#             'label': df.label,
-#             'field_type': df.field_type,
-#             'choices': choices_list,
-#             'is_required': df.is_required
-#         })
-
-#     measurements = (
-#         ServiceMeasurements.objects
-#         .all()
-#         .select_related('service')
-#     )
-
-#     measurement_schema = {}
-
-#     for m in measurements:
-#         srv_id = str(m.service.id)
-
-#         if srv_id not in measurement_schema:
-#             measurement_schema[srv_id] = []
-
-#         options = [
-#             opt.strip()
-#             for opt in (m.dropdown_options or '').split(',')
-#             if opt.strip()
-#         ]
-
-#         measurement_schema[srv_id].append({
-#             'name': m.name,
-#             'label': m.label,
-#             'type': m.field_type,
-#             'required': m.is_required,
-#             'options': options
-#         })
-
-#     today_jalali = jdatetime.date.fromgregorian(
-#         date=timezone.localdate()
-#     )
-
-#     current_persian_order_date = (
-#         f"{today_jalali.year}/"
-#         f"{today_jalali.month:02d}/"
-#         f"{today_jalali.day:02d}"
-#     )
-
-#     context = {
-#         'exam': exam,
-#         'patient': patient,
-#         'current_persian_order_date': current_persian_order_date,
-#         'persian_order_date': current_persian_order_date,
-#         **_wizard_static_data(),
-#     }
-
-#     # =========================== POST ===========================
-#     if request.method == 'POST':
-#         is_ajax = (
-#             request.headers.get('X-Requested-With') ==
-#             'XMLHttpRequest'
-#         )
-
-#         is_draft = request.POST.get('is_draft') == '1'
-
-#         try:
-#             order_data_json = request.POST.get('order_data')
-
-#             if not order_data_json:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': 'داده‌های سفارش دریافت نشد'
-#                     },
-#                     status=400
-#                 )
-
-#             order_data = json.loads(order_data_json)
-
-#             requested_order_id = order_data.get('order_id')
-
-#             with transaction.atomic():
-#                 existing_order = None
-
-#                 # -------------------------------------------------
-#                 # اگر فرانت ID پیش‌نویس را فرستاده، همان را پیدا کن
-#                 # -------------------------------------------------
-#                 if requested_order_id:
-#                     existing_order = (
-#                         Order.objects
-#                         .select_for_update()
-#                         .filter(
-#                             id=requested_order_id,
-#                             patient=patient,
-#                             examination=exam,
-#                         )
-#                         .first()
-#                     )
-
-#                     if existing_order is None:
-#                         return JsonResponse(
-#                             {
-#                                 'status': 'error',
-#                                 'message': (
-#                                     'پیش‌نویس موردنظر پیدا نشد یا '
-#                                     'به این بیمار و معاینه تعلق ندارد.'
-#                                 )
-#                             },
-#                             status=404
-#                         )
-
-#                 # -------------------------------------------------
-#                 # اگر ID ارسال نشده، Draft قبلی همین فرآیند را پیدا کن
-#                 # -------------------------------------------------
-#                 elif is_draft:
-#                     existing_order = (
-#                         Order.objects
-#                         .select_for_update()
-#                         .filter(
-#                             patient=patient,
-#                             examination=exam,
-#                             created_by=request.user,
-#                             status='draft',
-#                         )
-#                         .order_by('-id')
-#                         .first()
-#                     )
-
-#                 # اگر Draft یا سفارش قبلی پیدا شد، ID آن را به Service بده
-#                 if existing_order:
-#                     order_data['order_id'] = existing_order.id
-#                 else:
-#                     order_data['order_id'] = None
-
-#                 # اطلاعات حساس را از URL و View بگیر، نه از فرانت
-#                 order_data['patient'] = patient
-#                 order_data['examination'] = exam
-#                 order_data['created_by'] = request.user
-
-#                 order = OrderService.create_or_update_from_wizard(
-#                     order_data=order_data,
-#                     is_draft=is_draft
-#                 )
-
-#             if is_ajax:
-#                 return JsonResponse({
-#                     'status': 'saved' if is_draft else 'success',
-#                     'order_id': order.id,
-#                     'message': (
-#                         f'{"پیش‌نویس" if is_draft else "سفارش"} '
-#                         f'#{order.id} ذخیره شد.'
-#                     )
-#                 })
-
-#             messages.success(
-#                 request,
-#                 f'سفارش #{order.id} ثبت شد.'
-#             )
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#         except json.JSONDecodeError:
-#             if is_ajax:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': 'ساختار JSON سفارش معتبر نیست.'
-#                     },
-#                     status=400
-#                 )
-
-#             messages.error(
-#                 request,
-#                 'ساختار اطلاعات سفارش معتبر نیست.'
-#             )
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#         except Exception as e:
-#             import traceback
-#             print(traceback.format_exc())
-
-#             if is_ajax:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': str(e)
-#                     },
-#                     status=400
-#                 )
-
-#             messages.error(request, f'خطا: {str(e)}')
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#     return render(
-#         request,
-#         'reception/create_order_from_exam.html',
-#         context
-#     )
-
-
-def create_order():
-    pass
-
+def create_order(request, *args, **kwargs):
+    """مسیر قدیمی (در urls.py هنوز ثبت است)؛ ویزارد جدید جایگزینش شده."""
+    raise Http404
 
 
 @login_required
@@ -666,248 +399,11 @@ def delete_order(request, order_id):
     messages.success(request, f"سفارش شماره {order_id} با موفقیت حذف شد.")
     return redirect('reception:patient-detail', patient_id=patient_id)
 
-# @group_required('Reception')
-# @login_required
-# def create_direct_order(request, patient_id):
-#     """ثبت سفارش مستقیم (بدون معاینه) برای بیمار"""
-#     patient = get_object_or_404(Patient, id=patient_id)
-#     exam = None  # سفارش مستقیم - بدون معاینه
 
-#     # ==================== داده‌های اولیه برای فرانت ====================
-#     services_data = {
-#         sp.id: {
-#             'name': getattr(sp, 'name', getattr(sp, 'title', 'نامشخص')),
-#             'price': float(getattr(sp, 'unit_price', 0) or 0)
-#         }
-#         for sp in Services.objects.all()
-#     }
+# =====================================================================
+# پرداخت و فاکتور
+# =====================================================================
 
-#     designs_data = {
-#         dp.id: {
-#             'name': getattr(dp, 'name', 'نامشخص'),
-#             'price': float(getattr(dp, 'price', 0) or 0)
-#         }
-#         for dp in Design.objects.all()
-#     }
-
-#     dynamic_fields_dict = defaultdict(list)
-
-#     for df in ServiceDynamicField.objects.all():
-#         choices_list = [
-#             c.strip()
-#             for c in (df.dropdown_options or '').split(',')
-#             if c.strip()
-#         ]
-
-#         dynamic_fields_dict[df.service_id].append({
-#             'name': df.name,
-#             'label': df.label,
-#             'field_type': df.field_type,
-#             'choices': choices_list,
-#             'is_required': df.is_required
-#         })
-
-#     measurements = (
-#         ServiceMeasurements.objects
-#         .all()
-#         .select_related('service')
-#     )
-
-#     measurement_schema = {}
-
-#     for m in measurements:
-#         srv_id = str(m.service.id)
-
-#         if srv_id not in measurement_schema:
-#             measurement_schema[srv_id] = []
-
-#         options = [
-#             opt.strip()
-#             for opt in (m.dropdown_options or '').split(',')
-#             if opt.strip()
-#         ]
-
-#         measurement_schema[srv_id].append({
-#             'name': m.name,
-#             'label': m.label,
-#             'type': m.field_type,
-#             'required': m.is_required,
-#             'options': options
-#         })
-
-#     today_jalali = jdatetime.date.fromgregorian(
-#         date=timezone.localdate()
-#     )
-
-#     current_persian_order_date = (
-#         f"{today_jalali.year}/"
-#         f"{today_jalali.month:02d}/"
-#         f"{today_jalali.day:02d}"
-#     )
-
-#     context = {
-#         'exam': None,
-#         'patient': patient,
-#         'current_persian_order_date': current_persian_order_date,
-#         'persian_order_date': current_persian_order_date,
-#         'is_edit': False,
-#         **_wizard_static_data(),
-#     }
-
-#     # =========================== POST ===========================
-#     if request.method == 'POST':
-#         is_ajax = (
-#             request.headers.get('X-Requested-With') ==
-#             'XMLHttpRequest'
-#         )
-
-#         is_draft = request.POST.get('is_draft') == '1'
-
-#         try:
-#             order_data_json = request.POST.get('order_data')
-
-#             if not order_data_json:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': 'داده‌های سفارش دریافت نشد'
-#                     },
-#                     status=400
-#                 )
-
-#             order_data = json.loads(order_data_json)
-
-#             requested_order_id = order_data.get('order_id')
-
-#             with transaction.atomic():
-#                 existing_order = None
-
-#                 # -------------------------------------------------
-#                 # اگر فرانت ID پیش‌نویس را فرستاده، همان را پیدا کن
-#                 # -------------------------------------------------
-#                 if requested_order_id:
-#                     existing_order = (
-#                         Order.objects
-#                         .select_for_update()
-#                         .filter(
-#                             id=requested_order_id,
-#                             patient=patient,
-#                             examination__isnull=True,
-#                         )
-#                         .first()
-#                     )
-
-#                     if existing_order is None:
-#                         return JsonResponse(
-#                             {
-#                                 'status': 'error',
-#                                 'message': (
-#                                     'پیش‌نویس موردنظر پیدا نشد یا '
-#                                     'به این بیمار تعلق ندارد.'
-#                                 )
-#                             },
-#                             status=404
-#                         )
-
-#                 # -------------------------------------------------
-#                 # اگر ID ارسال نشده، Draft قبلی همین فرآیند را پیدا کن
-#                 # -------------------------------------------------
-#                 elif is_draft:
-#                     existing_order = (
-#                         Order.objects
-#                         .select_for_update()
-#                         .filter(
-#                             patient=patient,
-#                             examination__isnull=True,
-#                             created_by=request.user,
-#                             status='draft',
-#                         )
-#                         .order_by('-id')
-#                         .first()
-#                     )
-
-#                 # اگر Draft یا سفارش قبلی پیدا شد، ID آن را به Service بده
-#                 if existing_order:
-#                     order_data['order_id'] = existing_order.id
-#                 else:
-#                     order_data['order_id'] = None
-
-#                 # اطلاعات حساس را از URL و View بگیر، نه از فرانت
-#                 order_data['patient'] = patient
-#                 order_data['examination'] = None  # سفارش مستقیم
-#                 order_data['created_by'] = request.user
-
-#                 order = OrderService.create_or_update_from_wizard(
-#                     order_data=order_data,
-#                     is_draft=is_draft
-#                 )
-
-#             if is_ajax:
-#                 return JsonResponse({
-#                     'status': 'saved' if is_draft else 'success',
-#                     'order_id': order.id,
-#                     'message': (
-#                         f'{"پیش‌نویس" if is_draft else "سفارش"} '
-#                         f'#{order.id} ذخیره شد.'
-#                     )
-#                 })
-
-#             messages.success(
-#                 request,
-#                 f'سفارش #{order.id} ثبت شد.'
-#             )
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#         except json.JSONDecodeError:
-#             if is_ajax:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': 'ساختار JSON سفارش معتبر نیست.'
-#                     },
-#                     status=400
-#                 )
-
-#             messages.error(
-#                 request,
-#                 'ساختار اطلاعات سفارش معتبر نیست.'
-#             )
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#         except Exception as e:
-#             import traceback
-#             print(traceback.format_exc())
-
-#             if is_ajax:
-#                 return JsonResponse(
-#                     {
-#                         'status': 'error',
-#                         'message': str(e)
-#                     },
-#                     status=400
-#                 )
-
-#             messages.error(request, f'خطا: {str(e)}')
-
-#             return redirect(
-#                 'reception:patient-detail',
-#                 patient_id=patient.id
-#             )
-
-#     return render(
-#         request,
-#         'reception/create_order_from_exam.html',
-#         context
-#     )
-    
 @require_POST
 @login_required
 @group_required('Reception', 'Examiner')
@@ -1005,30 +501,20 @@ def delete_payment(request, payment_id):
     return redirect('reception:patient-detail', patient_id=patient_id)
 
 
-
 @require_POST
 @login_required
 @group_required('Reception', 'Examiner')
 def issue_order_invoice(request, order_id):
-    order = get_object_or_404(
-        Order.objects.select_related('patient'),
-        id=order_id,
-    )
+    order = get_object_or_404(Order.objects.select_related('patient'), id=order_id)
     if order.status == 'draft':
         messages.error(request, 'سفارش پیش‌نویس هنوز ثبت نهایی نشده؛ پرداخت و فاکتور ممکن نیست.')
         return redirect('reception:patient-detail', patient_id=order.patient_id)
     invoice, created = OrderInvoice.issue_for_order(order, request.user)
 
     if created:
-        messages.success(
-            request,
-            f'فاکتور شماره {invoice.invoice_number} ثبت شد.'
-        )
+        messages.success(request, f'فاکتور شماره {invoice.invoice_number} ثبت شد.')
     else:
-        messages.info(
-            request,
-            f'این سفارش قبلا با شماره {invoice.invoice_number} فاکتور شده است.'
-        )
+        messages.info(request, f'این سفارش قبلا با شماره {invoice.invoice_number} فاکتور شده است.')
 
     return redirect('reception:patient-detail', patient_id=order.patient_id)
 
@@ -1043,7 +529,6 @@ def print_order_invoice(request, order_id, print_type):
     }
 
     template_name = allowed_types.get(print_type)
-
     if not template_name:
         messages.error(request, 'نوع چاپ فاکتور معتبر نیست.')
         return redirect('reception:dashboard')
@@ -1057,180 +542,26 @@ def print_order_invoice(request, order_id, print_type):
     if order.status == 'draft':
         messages.error(request, 'سفارش پیش‌نویس هنوز ثبت نهایی نشده؛ پرداخت و فاکتور ممکن نیست.')
         return redirect('reception:patient-detail', patient_id=order.patient_id)
-    
+
     invoice = getattr(order, 'invoice', None)
     if invoice is None:
         messages.error(request, 'ابتدا فاکتور را ثبت کنید.')
         return redirect('reception:patient-detail', patient_id=order.patient_id)
 
     visit_fee = order.patient.visit_fees.filter(
-    status__in=('paid', 'waived')).order_by('-paid_at').first()
-    
-    context = {
+        status__in=('paid', 'waived')).order_by('-paid_at').first()
+
+    return render(request, template_name, {
         'order': order,
         'invoice': invoice,
         'print_type': print_type,
-        'visit_fee': visit_fee
-    }
-
-    return render(request, template_name, context)
+        'visit_fee': visit_fee,
+    })
 
 
-# @group_required('Reception')
-# @login_required
-# def edit_order(request, order_id):
-#     order = get_object_or_404(
-#         Order.objects.select_related('patient', 'examination')
-#         .prefetch_related('items__designs', 'items__service'),
-#         id=order_id
-#     )
-
-#     LOCKED_FOR_FULL_EDIT = ['delivered', 'cancelled', 'manufacturing', 'ready']
-
-#     if order.status == 'draft' and order.measurement_status == 'requested':
-#         messages.warning(
-#             request,
-#             'این سفارش در مرحله اندازه‌گیری کارگاه است؛ بعد از بازگشت پرونده می‌توانید ادامه دهید.')
-#         return redirect('reception:patient-detail', patient_id=order.patient_id)
-    
-#     if order.status in LOCKED_FOR_FULL_EDIT:
-#         messages.error(
-#             request,
-#             'این سفارش وارد مرحله ساخت یا تحویل شده و دیگر قابل ویرایش کامل نیست. '
-#             'فقط سفارش‌های پیش‌نویس یا تأیید‌نشده قابل ویرایش هستند.'
-#         )
-#         return redirect('reception:patient-detail', patient_id=order.patient.id)
-
-#     exam = order.examination  # ممکن است None باشد (سفارش مستقیم)
-#     patient = order.patient
-
-#     persian_order_date = ""
-
-#     if order.order_date:
-#         local_order_date = timezone.localtime(order.order_date)
-#         j_order_date = jdatetime.date.fromgregorian(date=local_order_date.date())
-#         persian_order_date = f"{j_order_date.year}/{j_order_date.month:02d}/{j_order_date.day:02d}"
-#     else:
-#         today_jalali = jdatetime.date.fromgregorian(date=timezone.localdate())
-#         persian_order_date = f"{today_jalali.year}/{today_jalali.month:02d}/{today_jalali.day:02d}"
-
-
-#     # ==================== داده‌های اولیه برای فرانت (مشابه create) ====================
-#     services_data = {
-#         sp.id: {
-#             'name': getattr(sp, 'name', getattr(sp, 'title', 'نامشخص')),
-#             'price': float(getattr(sp, 'unit_price', 0) or 0)
-#         } for sp in Services.objects.all()
-#     }
-
-#     designs_data = {
-#         dp.id: {
-#             'name': getattr(dp, 'name', 'نامشخص'),
-#             'price': float(getattr(dp, 'price', 0) or 0)
-#         } for dp in Design.objects.all()
-#     }
-
-#     dynamic_fields_dict = defaultdict(list)
-#     for df in ServiceDynamicField.objects.all():
-#         choices_list = [c.strip() for c in (df.dropdown_options or '').split(',') if c.strip()]
-#         dynamic_fields_dict[df.service_id].append({
-#             'name': df.name, 'label': df.label, 'field_type': df.field_type,
-#             'choices': choices_list, 'is_required': df.is_required
-#         })
-
-#     measurements = ServiceMeasurements.objects.all().select_related('service')
-#     measurement_schema = {}
-#     for m in measurements:
-#         srv_id = str(m.service.id)
-#         if srv_id not in measurement_schema:
-#             measurement_schema[srv_id] = []
-#         options = [opt.strip() for opt in (m.dropdown_options or '').split(',') if opt.strip()]
-#         measurement_schema[srv_id].append({
-#             'name': m.name, 'label': m.label, 'type': m.field_type,
-#             'required': m.is_required, 'options': options
-#         })
-
-#     # ==================== ساخت داده‌های اقلام موجود سفارش برای پیش‌پرکردن ویزارد ====================
-#     order_items_payload = []
-#     for item in order.items.all():
-#         designs_payload = [
-#             {
-#                 'design_id': d.design_id,
-#                 'price': float(d.price_at_order),
-#                 'side': d.side,
-#             }
-#             for d in item.designs.all()
-#         ]
-#         order_items_payload.append({
-#             'item_id': item.id,
-#             'specs_status': item.specs_status, 
-#             'service_id': item.service_id,
-#             'service_name': item.service.name if item.service else '',
-#             'quantity': item.quantity,
-#             'unit_price': float(item.price_at_order),
-#             'discount': float(item.discount),
-#             'send_to': item.send_to,
-#             'priority': item.priority,
-#             'delivery_date': item.delivery_date,
-#             'status': item.status,
-#             'notes': item.notes,
-#             'measurements': item.measurements or {},
-#             'dynamic_fields': item.dynamic_fields or {},
-#             'designs': designs_payload,
-#         })
-
-#     context = {
-#         'exam': exam,
-#         'patient': patient,
-#         'order': order,
-#         'is_edit': True,
-#         'total_paid': order.total_paid,
-#         'existing_order_items': _json_for_script(order_items_payload),
-#         'persian_order_date': persian_order_date,
-#         'current_persian_order_date': persian_order_date,
-#         **_wizard_static_data(),
-#     }
-
-#     # =========================== POST ===========================
-#     if request.method == 'POST':
-#         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-#         is_draft = request.POST.get('is_draft') == '1'
-
-#         try:
-#             order_data_json = request.POST.get('order_data')
-#             if not order_data_json:
-#                 return JsonResponse({'status': 'error', 'message': 'داده‌های سفارش دریافت نشد'}, status=400)
-
-#             order_data = json.loads(order_data_json)
-#             order_data['patient'] = patient
-#             order_data['examination'] = exam
-#             order_data['created_by'] = order.created_by or request.user
-#             order_data['order_id'] = order.id  # همیشه همین سفارش آپدیت می‌شود
-
-#             updated_order = OrderService.create_or_update_from_wizard(
-#                 order_data=order_data, is_draft=is_draft
-#             )
-
-#             if is_ajax:
-#                 return JsonResponse({
-#                     'status': 'saved' if is_draft else 'success',
-#                     'order_id': updated_order.id,
-#                     'message': f'سفارش #{updated_order.id} به‌روزرسانی شد.'
-#                 })
-
-#             messages.success(request, f'سفارش #{updated_order.id} با موفقیت ویرایش شد.')
-#             return redirect('reception:patient-detail', patient_id=patient.id)
-
-#         except Exception as e:
-#             import traceback
-#             print(traceback.format_exc())
-#             if is_ajax:
-#                 return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
-#             messages.error(request, f'خطا: {str(e)}')
-#             return redirect('reception:patient-detail', patient_id=patient.id)
-
-#     return render(request, 'reception/create_order_from_exam.html', context)
-
+# =====================================================================
+# قیمت
+# =====================================================================
 
 @login_required
 def get_price_by_size(request):
@@ -1256,17 +587,14 @@ def get_price_by_size(request):
     variant = ServiceVariant.objects.filter(id=variant_id).first() if variant_id else None
 
     size_price = ServiceSizePrice.find_price(
-        service=service, foot_length=foot_length, variant=variant
-    )
+        service=service, foot_length=foot_length, variant=variant)
 
     if not size_price:
         return JsonResponse({'error': f'قیمتی برای سایز {size} تعریف نشده است.'}, status=404)
 
-    return JsonResponse({
-        'price': float(size_price.price),
-        'cost': float(size_price.cost),
-    })
-    
+    return JsonResponse({'price': float(size_price.price), 'cost': float(size_price.cost)})
+
+
 @login_required
 @group_required('Reception')
 @require_POST
@@ -1298,9 +626,3 @@ def apply_suggested_price(request, item_id):
     order.update_payment_status()
     messages.success(request, f'قیمت از {old:,.0f} به {price:,.0f} تومان تغییر کرد.')
     return back
-
-def _design_payload(d, coef=None, side=''):
-    unit, c, line = d.line(coef)
-    return {'design_id': d.id, 'name': d.name, 'kind': d.kind,
-            'has_coefficient': d.has_coefficient, 'coefficient_unit': d.coefficient_unit,
-            'unit_price': float(unit), 'coefficient': float(c), 'price': float(line), 'side': side}

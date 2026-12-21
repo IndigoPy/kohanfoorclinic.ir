@@ -514,10 +514,8 @@
 {{ service_defaults|json_script:"service-defaults-data" }}
 <!-- داده‌های حالت ویرایش (Edit Mode Data) -->
 {{ selected_observations|default:"[]"|json_script:"selected-obs-data" }}
-{{ selected_exercises|default:"[]"|json_script:"selected-ex-data" }}
 
 <!-- داده‌های حالت ویرایش (Edit Mode Data) -->
-{{ selected_observations|default:"[]"|json_script:"selected-obs-data" }}
 {{ selected_observations_left|default:"[]"|json_script:"selected-obs-left-data" }} <!-- اضافه شود -->
 {{ selected_observations_right|default:"[]"|json_script:"selected-obs-right-data" }} <!-- اضافه شود -->
 {{ selected_exercises|default:"[]"|json_script:"selected-ex-data" }}
@@ -661,9 +659,9 @@ $('#exam-date').on('focus click', function() {
             if (!selectedServiceIds.map(String).includes(sid)) $(this).remove();
         });
         // و داخل حلقه‌ی selectedServiceIds.forEach، اول از همه:
-        if ($(`#card_srv_${serviceId}`).length) return;
 
         selectedServiceIds.forEach(serviceId => {
+            if ($(`#card_srv_${serviceId}`).length) return;
             const service = servicesArray.find(s => String(s.id) === String(serviceId));
             if (!service) return;
 
@@ -815,29 +813,31 @@ function renderDesignCheckboxes(catId, sideKey, disabled = false) {
 
             }else {
                 function applyDefaults(service, safeId) {
-    dynamicFields
-      .filter(f => String(f.service_id) === String(service.id) && f.default_value)
-      .forEach(f => {
-          const el = $(`[name="dyn_${safeId}_${f.name}"]`);
-          if (f.field_type === 'checkbox') el.prop('checked', f.default_value === 'true');
-          else el.val(f.default_value);
-      });
+                    dynamicFields
+                    .filter(f => String(f.service_id) === String(service.id) && f.default_value)
+                    .forEach(f => {
+                        const el = $(`[name="dyn_${safeId}_${f.name}"]`);
+                        if (f.field_type === 'checkbox') el.prop('checked', f.default_value === 'true');
+                        else el.val(f.default_value);
+                    });
 
-    const def = serviceDefaults[service.id];
-    if (!def) return;
-    const hasSide = def.designs.some(d => d.side);
-    if (hasSide) $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
+                    const def = serviceDefaults[service.id];
+                    if (!def) return;
+                    const hasSide = def.designs.some(d => d.side);
+                    if (hasSide) $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
 
-    def.designs.forEach(d => {
-        const sides = d.side ? [d.side] : (hasSide ? ['left', 'right'] : ['both']);
-        sides.forEach(sk => {
-            const name = sk === 'both' ? `designs_${safeId}` : `designs_${safeId}_${sk}`;
-            $(`input[name="${name}"][value="${d.design_id}"]`).prop('checked', true);
-            if (d.coefficient != null)
-                $(`input[name="coef_${safeId}_${sk}_${d.design_id}"]`).val(d.coefficient);
-        });
-    });
-}
+                    def.designs.forEach(d => {
+                        const sides = d.side ? [d.side] : (hasSide ? ['left', 'right'] : ['both']);
+                        sides.forEach(sk => {
+                            const name = sk === 'both' ? `designs_${safeId}` : `designs_${safeId}_${sk}`;
+                            $(`input[name="${name}"][value="${d.design_id}"]`).prop('checked', true);
+                            if (d.coefficient != null)
+                                $(`input[name="coef_${safeId}_${sk}_${d.design_id}"]`).val(d.coefficient);
+                        });
+                    });
+                }
+
+                applyDefaults(service, safeId);   // ← این خط اضافه شود
             }
         });
     }
