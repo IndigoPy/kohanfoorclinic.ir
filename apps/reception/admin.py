@@ -5,8 +5,97 @@ from django.contrib.auth.models import Group
 from .models import *
 from .models.orders import PaymentAccount
 from .models.patient import *
+from .models.services import ServiceDefaultDesign, ServiceFieldOption
+
+from .models.services import ServiceDefaultDesign, ServiceFieldOption
 
 
+def sync_option_rows(field):
+    """برای هر گزینه‌ی دراپ‌داون (یا true برای چک‌باکس) ردیف قیمت با مبلغ ۰ می‌سازد."""
+    if field.field_type == 'select':
+        opts = [o.strip() for o in (field.dropdown_options or '').split(',') if o.strip()]
+    elif field.field_type == 'checkbox':
+        opts = ['true']
+    else:
+        return
+    for o in opts:
+        ServiceFieldOption.objects.get_or_create(field=field, option=o)
+
+
+class ServiceDefaultDesignInline(admin.TabularInline):
+    model = ServiceDefaultDesign
+    extra = 1
+    autocomplete_fields = ('design',)
+
+
+class ServiceDynamicFieldInline(admin.TabularInline):
+    model = ServiceDynamicField
+    extra = 1
+    fields = ('name', 'label', 'field_type', 'dropdown_options', 'default_value', 'is_required')
+
+
+@admin.register(Services)
+class ServicesAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "has_size", "unit_price", "base_cost")
+    search_fields = ("name",)
+    list_filter = ("category", "has_size")
+    inlines = (ServiceDefaultDesignInline, ServiceDynamicFieldInline)
+
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        if formset.model is ServiceDynamicField:
+            for f in ServiceDynamicField.objects.filter(service=form.instance):
+                sync_option_rows(f)
+
+
+class ServiceFieldOptionInline(admin.TabularInline):
+    model = ServiceFieldOption
+    extra = 0
+
+
+@admin.register(ServiceDynamicField)
+class ServiceDynamicFieldAdmin(admin.ModelAdmin):
+    list_display = ('label', 'name', 'service', 'field_type', 'default_value', 'is_required')
+    list_filter = ('service', 'field_type', 'is_required')
+    search_fields = ('name', 'label', 'service__name')
+    autocomplete_fields = ['service']
+    inlines = (ServiceFieldOptionInline,)
+    fieldsets = (
+        ('اطلاعات پایه', {'fields': ('service', 'name', 'label', 'is_required')}),
+        ('نوع فیلد و مقادیر', {
+            'fields': ('field_type', 'dropdown_options', 'default_value'),
+            'description': 'اگر دراپ‌داون است گزینه‌ها را با کاما وارد کنید. مقدار پیش‌فرض باید یکی از گزینه‌ها باشد.',
+        }),
+    )
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        sync_option_rows(form.instance)
+
+
+@admin.register(ServiceFieldOption)
+class ServiceFieldOptionAdmin(admin.ModelAdmin):
+    list_display = ('service_name', 'field', 'option', 'mode', 'price',
+                    'has_coefficient', 'coefficient_unit')
+    list_editable = ('mode', 'price', 'has_coefficient', 'coefficient_unit')
+    list_filter = ('field__service', 'field')
+    search_fields = ('option', 'field__label', 'field__service__name')
+
+    @admin.display(description='خدمت')
+    def service_name(self, o):
+        return o.field.service.name
+
+
+@admin.register(ServiceMeasurements)
+class ServiceMeasurementsAdmin(admin.ModelAdmin):
+    list_display = ('label', 'name', 'service', 'field_type', 'is_required')
+    list_filter = ('service', 'field_type', 'is_required')
+    search_fields = ('name', 'label', 'service__name')
+    autocomplete_fields = ['service']
+    fieldsets = (
+        ('اطلاعات پایه', {'fields': ('service', 'name', 'label', 'is_required')}),
+        ('نوع فیلد و مقادیر', {'fields': ('field_type', 'dropdown_options')}),
+    )
 # =============================
 # Patient
 # =============================
@@ -52,30 +141,13 @@ class ServiceSubCategoryAdmin(admin.ModelAdmin):
 class ServiceDynamicFieldInline(admin.TabularInline):
     model = ServiceDynamicField
     extra = 1
-    fields = ('name', 'label', 'field_type', 'dropdown_options', 'is_required', 'default_value')
+    fields = ('name', 'label', 'field_type', 'dropdown_options', 'is_required', 'default_value','option_prices')
 
 
 class ServiceDefaultDesignInline(admin.TabularInline):
     model = ServiceDefaultDesign
     extra = 1
     # autocomplete_fields = ('design',)  # در صورت نیاز فعال کنید
-
-
-@admin.register(Services)
-class ServicesAdmin(admin.ModelAdmin):
-    list_display = (
-        "name",
-        "category",
-        "has_size",
-        "unit_price",
-        "base_cost",
-    )
-    search_fields = ("name",)
-    list_filter = (
-        "category",
-        "has_size",
-    )
-    inlines = (ServiceDefaultDesignInline, ServiceDynamicFieldInline)
 
 
 @admin.register(ServiceVariant)
@@ -100,47 +172,14 @@ class ServiceSizePriceAdmin(admin.ModelAdmin):
     list_filter = ("service",)
 
 
-@admin.register(ServiceDynamicField)
-class ServiceDynamicFieldAdmin(admin.ModelAdmin):
-    list_display = ('label', 'name', 'service', 'field_type', 'is_required')
-    list_filter = ('service', 'field_type', 'is_required')
-    search_fields = ('name', 'label', 'service__name')
-    autocomplete_fields = ['service']
-    fieldsets = (
-        ('اطلاعات پایه', {
-            'fields': ('service', 'name', 'label', 'is_required')
-        }),
-        ('نوع فیلد و مقادیر', {
-            'fields': ('field_type', 'dropdown_options'),
-            'description': 'اگر نوع فیلد را دراپ‌داون انتخاب کردید، حتماً گزینه‌های آن را با کاما وارد کنید.'
-        }),
-    )
-
-
-@admin.register(ServiceMeasurements)
-class ServiceMeasurementsAdmin(admin.ModelAdmin):
-    list_display = ('label', 'name', 'service', 'field_type', 'is_required')
-    list_filter = ('service', 'field_type', 'is_required')
-    search_fields = ('name', 'label', 'service__name')
-    autocomplete_fields = ['service']
-    fieldsets = (
-        ('اطلاعات پایه', {
-            'fields': ('service', 'name', 'label', 'is_required')
-        }),
-        ('نوع فیلد و مقادیر', {
-            'fields': ('field_type', 'dropdown_options'),
-            'description': 'اگر نوع فیلد را دراپ‌داون انتخاب کردید، حتماً گزینه‌های آن را با کاما وارد کنید.'
-        }),
-    )
-
-
 # =============================
 # Design
 # =============================
 
 @admin.register(Design)
 class DesignAdmin(admin.ModelAdmin):
-    list_display = ('name', 'kind', 'priority', 'price', 'has_coefficient', 'coefficient_unit', 'cost')
+    list_display = ('name', 'kind', 'priority', 'price', 'has_coefficient',
+                    'coefficient_unit', 'cost')
     list_editable = ('priority',)
     list_filter = ('kind', 'has_coefficient', 'categories', 'services')
     search_fields = ('name',)

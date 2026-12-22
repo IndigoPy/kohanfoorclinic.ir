@@ -67,6 +67,12 @@
       <a href="{% url 'workshop:item-queue' %}" {% if ns == 'workshop' and page == 'item-queue' %}class="active" aria-current="page"{% endif %}>صف اقلام</a>
       <a href="{% url 'workshop:order-list' %}" {% if ns == 'workshop' %}{% if page == 'order-list' or page == 'order-detail' %}class="active"{% endif %}{% endif %}>سفارش‌های کارگاه</a>
       <a href="{% url 'workshop:report' %}" {% if ns == 'workshop' and page == 'report' %}class="active" aria-current="page"{% endif %}>گزارش کارگاه</a>
+      <a href="{% url 'inventory:list' %}" class="nav-link-custom {% if request.resolver_match.namespace == 'inventory' %}active{% endif %}">
+        <i class="fas fa-warehouse"></i><span>انبار</span>
+      </a>
+      <a href="{% url 'inventory:report' %}" class="nav-link-custom">
+          <i class="fas fa-chart-pie"></i><span>گزارش انبار</span>
+      </a>
     </div>
   </details>
   {% endif %}

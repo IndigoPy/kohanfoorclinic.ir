@@ -1028,6 +1028,7 @@
                         <i class="fas fa-stethoscope"></i>
                         <span>{{ exam.doctor_name }}</span>
                     </div>
+                    {% if exam.next_visit_months %}<div class="small text-muted px-3 pt-2">معاینه بعدی: {{ exam.next_visit_label }}</div>{% endif %}
                     <div class="d-flex align-items-center gap-2">
                         <div class="exam-date-badge">
                             <i class="fas fa-calendar-alt me-1"></i>
@@ -1136,10 +1137,12 @@
                                     {% if srv_data.dynamic_fields %}
                                     <div class="presc-fields mb-2 ps-2 border-start border-2 border-primary" style="font-size: 0.9em;">
                                         {% for f_name, f_val in srv_data.dynamic_fields.items %}
+                                        {% if '__coef' not in f_name %}
                                         <div class="d-flex justify-content-between mb-1">
                                             <span class="text-muted">{{ f_name }}:</span>
                                             <span class="fw-bold">{{ f_val }}</span>
                                         </div>
+                                        {% endif %}
                                         {% endfor %}
                                     </div>
                                     {% endif %}
@@ -1220,6 +1223,12 @@
                     </div>
                     {% endif %}
 
+                    {% if exam.next_visit_months %}
+                    <div class="exam-field mb-3">
+                        <div class="exam-field-label"><i class="fas fa-calendar-check"></i><span>معاینه بعدی (حدودی)</span></div>
+                        <div class="exam-field-value">{{ exam.get_next_visit_months_display }} بعد — {{ exam.next_visit_label }}</div>
+                    </div>
+                    {% endif %}
                 </div>
 
                 {% include "reception/partials/_exam_measurement.html" with exam=exam %}

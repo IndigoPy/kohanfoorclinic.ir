@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'channels',
     'apps.calls',
     'apps.crm.apps.CrmConfig',
+    'apps.inventory'
 ]
 
 MIDDLEWARE = [
@@ -222,3 +223,5 @@ CRM_CLINIC_NAME = 'کلینیک کهن'
 
 VISIT_FEE_DEFAULT = 0          # مبلغ پیشنهادی (تومان)
 VISIT_FEE_VALIDITY_DAYS = 365
+
+INVENTORY_ALLOW_NEGATIVE = True

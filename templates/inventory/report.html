@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load jformat %}
+{% block title %}گزارش انبار{% endblock %}
+{% block content %}
+<div class="py-3" dir="rtl">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h3 class="fw-bold mb-0"><i class="fas fa-chart-pie text-primary me-2"></i>گزارش انبار و سودآوری</h3>
+    <a href="{% url 'inventory:list' %}" class="btn btn-outline-secondary">← انبار</a>
+  </div>
+
+  <form method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-3"><label class="form-label small mb-1">از تاریخ</label>
+        <input name="from" class="form-control" dir="ltr" value="{{ from_jalali }}" placeholder="1405/04/01"></div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1">تا تاریخ</label>
+        <input name="to" class="form-control" dir="ltr" value="{{ to_jalali }}" placeholder="1405/04/30"></div>
+      <div class="col-12 col-md-3"><button class="btn btn-primary w-100">نمایش گزارش</button></div>
+    </div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card p-3 text-center border-0 shadow-sm rounded-4"><div class="text-muted small">ارزش فعلی موجودی</div><div class="fs-4 fw-bold">{{ valuation|floatformat:0 }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 text-center border-0 shadow-sm rounded-4"><div class="text-muted small">بهای مواد مصرف‌شده</div><div class="fs-4 fw-bold text-danger">{{ cogs.consumption|floatformat:0 }}</div>
+      <div class="small text-muted">ضایعات و اصلاحات: {{ cogs.waste|add:cogs.adjustment_loss|floatformat:0 }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 text-center border-0 shadow-sm rounded-4"><div class="text-muted small">خرید در بازه</div><div class="fs-4 fw-bold">{{ purchases_total|floatformat:0 }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 text-center border-0 shadow-sm rounded-4"><div class="text-muted small">سود ناخالص اقلام تحویل‌شده</div>
+      <div class="fs-4 fw-bold {% if profit_total < 0 %}text-danger{% else %}text-success{% endif %}">{{ profit_total|floatformat:0 }}</div>
+      <div class="small text-muted">درآمد {{ revenue_total|floatformat:0 }} − مواد {{ material_cost_total|floatformat:0 }}</div></div></div>
+  </div>
+
+  {% if low_stock %}
+  <div class="alert alert-warning"><strong>کم‌موجودی:</strong>
+    {% for m in low_stock %}<a href="{% url 'inventory:detail' m.id %}" class="badge bg-danger text-decoration-none">{{ m.name }} ({{ m.quantity_on_hand|floatformat:"-3" }} {{ m.unit }})</a> {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-6"><div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-header bg-white fw-bold">مصرف مواد در بازه</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>ماده</th><th>مقدار</th><th>بها</th></tr></thead>
+        <tbody>{% for r in consumption %}<tr><td>{{ r.name }}</td><td>{{ r.qty|floatformat:"-3" }} {{ r.unit }}</td><td>{{ r.cost|floatformat:0 }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-muted text-center py-3">مصرفی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+    <div class="col-lg-6"><div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-header bg-white fw-bold">خرید به تفکیک تأمین‌کننده</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>تأمین‌کننده</th><th>تعداد خط</th><th>مبلغ</th></tr></thead>
+        <tbody>{% for p in purchases %}<tr><td>{{ p.supplier__name|default:"—" }}</td><td>{{ p.n }}</td><td>{{ p.total|floatformat:0 }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-muted text-center py-3">خریدی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white fw-bold">دقت تخمین مصرف (فقط مواردی که کارگاه مقدار واقعی وارد کرده)
+        <small class="text-muted">— نسبت بالای ۱ یعنی جدول کم می‌گذارد؛ همان عدد را در «ضریب مصرف» ضرب کن</small></div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>ماده</th><th>تعداد</th><th>تخمینی</th><th>واقعی</th><th>نسبت</th></tr></thead>
+        <tbody>{% for a in accuracy %}<tr><td>{{ a.name }}</td><td>{{ a.n }}</td><td>{{ a.planned|floatformat:"-1" }}</td><td>{{ a.actual|floatformat:"-1" }}</td>
+          <td class="fw-bold">{{ a.ratio|floatformat:2 }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">داده‌ای نیست.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white fw-bold">سودآوری به تفکیک خدمت (اقلام تحویل‌شده)</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>خدمت</th><th>تعداد</th><th>درآمد</th><th>بهای مواد</th><th>سود</th></tr></thead>
+        <tbody>{% for s in profit_services %}<tr><td>{{ s.name }}</td><td>{{ s.n }}</td><td>{{ s.revenue|floatformat:0 }}</td><td>{{ s.cost|floatformat:0 }}</td>
+          <td class="fw-bold {% if s.profit < 0 %}text-danger{% else %}text-success{% endif %}">{{ s.profit|floatformat:0 }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">قلم تحویل‌شده‌ای نیست.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white fw-bold">اقلام کم‌سودتر (۴۰ مورد)</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>بیمار</th><th>قلم</th><th>سفارش</th><th>تحویل</th><th>درآمد</th><th>مواد</th><th>سود</th></tr></thead>
+        <tbody>{% for r in profit_rows %}<tr>
+          <td>{{ r.item.order.patient.full_name }}</td><td>{{ r.item.service.name }}</td><td>#{{ r.item.order_id }}</td>
+          <td class="small">{{ r.item.delivered_at|jformat:"%Y/%m/%d" }}</td>
+          <td>{{ r.revenue|floatformat:0 }}</td><td>{{ r.cost|floatformat:0 }}</td>
+          <td class="fw-bold {% if r.profit < 0 %}text-danger{% else %}text-success{% endif %}">{{ r.profit|floatformat:0 }}</td></tr>
+        {% empty %}<tr><td colspan="7" class="text-muted text-center py-3">داده‌ای نیست.</td></tr>{% endfor %}</tbody></table></div></div></div>
+
+    <div class="col-12"><div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white fw-bold">ضایعات و کسری شمارش</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>زمان</th><th>ماده</th><th>نوع</th><th>مقدار</th><th>زیان</th><th>توضیح</th></tr></thead>
+        <tbody>{% for mv in losses %}<tr><td class="small">{{ mv.occurred_at|jformat:"%Y/%m/%d %H:%M" }}</td><td>{{ mv.material.name }}</td>
+          <td>{{ mv.get_movement_type_display }}</td><td dir="ltr">{{ mv.quantity|floatformat:"-3" }}</td><td>{{ mv.total_cost|floatformat:0 }}</td><td class="small">{{ mv.note }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">موردی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  </div>
+</div>
+{% endblock %}

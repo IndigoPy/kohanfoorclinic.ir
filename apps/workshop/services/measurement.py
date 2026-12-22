@@ -10,6 +10,7 @@ from apps.workshop.services.logging import create_workshop_log
 from django.urls import reverse
 
 from apps.core.notifications import notify_groups
+from apps.reception.models.services import compute_item_price
 
 def service_needs_specs(service):
     return service.measurements.exists() or service.dynamic_fields.exists()
@@ -59,7 +60,6 @@ def request_measurement(*, exam, user):
     drafts = (Order.objects.select_for_update()
               .filter(examination=exam, status='draft').order_by('-id'))
 
-    # قبلاً وارد فرایند اندازه‌گیری شده؟
     in_flow = drafts.exclude(measurement_status='none').first()
     if in_flow:
         if in_flow.measurement_status == 'returned':
@@ -74,7 +74,6 @@ def request_measurement(*, exam, user):
         except ValueError:
             prescription = {}
 
-    # پیش‌نویس ویزارد (بدون اندازه‌گیری) را دوباره استفاده می‌کنیم
     order = drafts.first() or Order.objects.create(
         patient=exam.patient, examination=exam, status='draft',
         payment_status='unpaid', created_by=user,
@@ -92,27 +91,28 @@ def request_measurement(*, exam, user):
             continue
 
         quantity = _safe_int(entry.get('quantity'))
-        price = service.unit_price or Decimal('0') 
         item = OrderItem.objects.create(
             order=order, service=service, quantity=quantity,
             dynamic_fields=entry.get('dynamic_fields') or {},
-            status='draft', price_at_order=price,
+            status='draft', price_at_order=service.unit_price or Decimal('0'),
             specs_status='pending',
         )
-        
+        item.calculate_price()      # نوع روکش/نوع کفی درمانگر روی قیمت اثر می‌گذارد
+        item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
+
         coefs = entry.get('design_coefs') or {}
         for side, key, ck in ((None, 'designs', 'both'), ('left', 'designs_left', 'left'),
-                            ('right', 'designs_right', 'right')):
+                              ('right', 'designs_right', 'right')):
             for design in Design.objects.filter(id__in=entry.get(key) or []):
                 unit, coef, line = design.line((coefs.get(ck) or {}).get(str(design.id)))
                 OrderItemDesign.objects.create(
                     order=order, order_item=item, design=design, quantity=quantity,
                     price_at_order=line, unit_price_at_order=unit, coefficient=coef,
-                    cost_at_order=design.cost * coef, side=side)
+                    cost_at_order=design.cost * coef, side=side,
+                )
 
     if not order.items.exists():
         raise ValueError('در این معاینه خدمتی تجویز نشده است.')
-    
 
     order.recalculate_total()
     _mark_requested(order, user, 'ارسال پرونده از پذیرش برای اندازه‌گیری')
@@ -125,15 +125,14 @@ def sync_measurement_status(order, user=None):
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.measurement_status != 'requested':
         return False
-    
+
     items = list(order.items.exclude(status='cancelled'))
     if not items or any(i.specs_status != 'completed' or not i.send_to_confirmed for i in items):
         return False
 
-    for item in items:                      # قیمت پیشنهادی از جدول سایز
-        if item.price_at_order in (0, item.service.unit_price):
-            item.calculate_price()
-            item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
+    for item in items:
+        item.calculate_price()      # اگر چیزی برای پیشنهاد نباشد، قیمت دست‌نخورده می‌ماند
+        item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
 
     order.measurement_status = 'completed'
     order.measurement_completed_at = timezone.now()
@@ -146,15 +145,12 @@ def sync_measurement_status(order, user=None):
     )
     notify_groups(
         ('Reception',),
-        category='measurement',
-        level='info',
         title='اندازه‌گیری تکمیل شد',
         message=f'اندازه‌گیری پرونده «{order.patient.full_name}» تکمیل شد؛ آماده قیمت‌گذاری و ثبت سفارش است.',
         url=reverse('reception:patient-detail', args=[order.patient_id]),
         exclude_user=user,
     )
     return True
-
 
 @transaction.atomic
 def return_measurement(*, order, user, note):

@@ -27,7 +27,7 @@ def workshop_orders_queryset():
         'patient', 'examination', 'created_by', 'ready_by',
     ).prefetch_related(
         Prefetch('items', queryset=workshop_items, to_attr='workshop_items'),
-        'scans__technician',
+        'scans__technician','materials__material',
     ).distinct()
     
 def apply_quick_filter(orders, quick):

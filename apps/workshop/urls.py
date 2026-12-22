@@ -2,9 +2,9 @@ from django.urls import path
 
 from . import views
 from .views import (
-    actions, item_queue, job_sheet, measurements, notes, reports, specs, supplier,
+    actions, item_queue, job_sheet, measurements, notes, reports, specs, supplier,materials
 )
-
+ 
 
 app_name = 'workshop'
 
@@ -125,4 +125,7 @@ urlpatterns = [
          actions.request_revision, name="request_revision"),
     
     path('report/', reports.workshop_report, name='report'),
+    
+    # inventory
+    path("items/<int:item_id>/materials/", materials.update_item_materials, name="update_item_materials"),
 ]

@@ -197,13 +197,16 @@ def cancel_followup(pk, *, user, note=''):
 
 
 def sync_next_exam_followup(exam, user=None):
+    """یادآور خودکار: دو هفته قبل از موعد حدودی معاینه بعدی."""
     key = f'next_exam:{exam.pk}'
     old = FollowUp.objects.filter(auto_key=key, status=FollowUp.STATUS_OPEN).first()
+
     if not exam.next_visit_months:
         if old:
             cancel_followup(old.pk, user=user, note='زمان معاینه بعدی حذف شد')
         return
-    due = max(timezone.localdate(), exam.next_visit_date - timedelta(days=14))  # دو هفته قبل از موعد
+
+    due = max(timezone.localdate(), exam.next_visit_date - timedelta(days=14))
     if old:
         if old.due_date != due:
             old.due_date = due
@@ -211,6 +214,7 @@ def sync_next_exam_followup(exam, user=None):
         return
     if FollowUp.objects.filter(auto_key=key).exists():   # قبلاً بسته شده؛ دوباره باز نکن
         return
-    create_followup(reason='next_exam', due_date=due, patient=exam.patient, user=user,
-                    source=FollowUp.SOURCE_AUTO, auto_key=key,
-                    description=f'معاینه بعدی {exam.next_visit_label}؛ برای هماهنگی نوبت تماس بگیرید.')
+    create_followup(
+        reason='next_exam', due_date=due, patient=exam.patient, user=user,
+        source=FollowUp.SOURCE_AUTO, auto_key=key,
+        description=f'معاینه بعدی {exam.next_visit_label}؛ برای هماهنگی نوبت تماس بگیرید.')

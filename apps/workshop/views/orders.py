@@ -23,6 +23,8 @@ from apps.workshop.constants import (
 from apps.workshop.services.specs import get_spec_context
 from apps.reception.utils import normalize_digits, to_persian_date_str
 from apps.workshop.selectors.orders import workshop_orders_queryset, apply_quick_filter
+from apps.inventory.models import Material
+
 ACTIVE_ITEM_STATUSES = RELEASED_ITEM_STATUSES - TERMINAL_ITEM_STATUSES
 
 @login_required
@@ -97,6 +99,7 @@ def workshop_order_detail(request, order_id):
     for item in order.workshop_items:
         item.available_actions = get_available_item_actions(item)
         item.spec = get_spec_context(item)
+        item.materials_editable = item.status in ACTIVE_ITEM_STATUSES
         item.can_cancel = can_cancel_item(item)
         item.supplier_editable = (
             item.send_to == SEND_TO_MANUFACTURER
@@ -115,6 +118,7 @@ def workshop_order_detail(request, order_id):
         'workshop_items': order.workshop_items,
         'item_status_choices': OrderItem.ITEM_STATUS_CHOICES,
         'workshop_logs': logs,
+        'inventory_materials': Material.objects.filter(is_active=True).order_by('kind', 'name'),
     }
 
     return render(request, 'workshop/order_detail.html', context)

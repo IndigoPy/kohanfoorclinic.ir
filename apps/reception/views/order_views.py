@@ -126,7 +126,7 @@ def _items_from_order(order):
             specs=_specs_summary(item) if has_schema else None,
             suggested_price=float(suggested) if suggested is not None else None,
             send_to_confirmed=item.send_to_confirmed,
-            default_price=float(svc.unit_price or 0),
+            default_price=float(pr['unit_price']),
             base_price=float(pr['base']) if matches else 0,
             extras=_extras_payload(pr) if matches else [],
             designs=[{
@@ -177,18 +177,18 @@ def _items_from_exam(exam):
             quantity = 1
 
         # قیمت پایه + گزینه‌های انتخاب‌شده‌ی درمانگر (نوع روکش، نوع کفی، ...)
-        pr = compute_item_price(svc, entry.get('dynamic_fields') or {})
-
+        dyn = entry.get('dynamic_fields') or {}
+        pr = compute_item_price(svc, dyn)
         payload.append(_item_payload(
             service_id=svc.id, service_name=svc.name, quantity=quantity,
-            unit_price=float(pr['unit_price']),
-            default_price=float(svc.unit_price or 0),
+            unit_price=float(pr['unit_price']), default_price=float(svc.unit_price or 0),
             base_price=float(pr['base']),
-            extras=_extras_payload(pr),
+            extras=[{'label': e['label'], 'amount': float(e['amount'])} for e in pr['extras']],
             status='pending', has_size=svc.has_size,
-            has_schema=_has_schema(svc),
+            has_schema=bool(svc.measurements.all()) or bool(svc.dynamic_fields.all()),
             designs=designs, source='exam',
         ))
+        
     return payload
 
 

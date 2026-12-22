@@ -1,0 +1,52 @@
+<div class="product-update-form mb-3">
+  <div class="form-section-title"><i class="fas fa-boxes"></i> مواد مصرفی این قلم</div>
+  <form method="post" action="{% url 'workshop:update_item_materials' item.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-2">
+      <thead class="table-light"><tr><th>ماده</th><th>تخمینی</th><th>مصرف واقعی</th><th>وضعیت</th><th></th></tr></thead>
+      <tbody>
+      {% for l in item.materials.all %}
+        <tr>
+          <td>{{ l.material.name }} <small class="text-muted">({{ l.material.unit }})</small></td>
+          <td>{{ l.planned_qty|floatformat:"-3" }}</td>
+          <td>
+            {% if l.movement_id or not item.materials_editable %}{{ l.final_qty|floatformat:"-3" }}
+            {% else %}<input name="qty_{{ l.id }}" value="{{ l.final_qty|floatformat:'-3' }}" class="form-control form-control-sm" style="max-width:110px" dir="ltr">{% endif %}
+          </td>
+          <td>{% if l.movement_id %}<span class="ws-badge ws-badge-success ws-badge-sm">از انبار کسر شد</span>
+              {% else %}<span class="ws-badge ws-badge-warning ws-badge-sm">با «آماده تحویل» کسر می‌شود</span>{% endif %}</td>
+          <td>{% if not l.movement_id and item.materials_editable %}<label class="small text-danger"><input type="checkbox" name="del_{{ l.id }}"> حذف</label>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted small">هنوز مصرفی ثبت نشده است.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if item.materials_editable %}
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label small">افزودن ماده / کالای آماده</label>
+        <select name="new_material" class="form-select form-select-sm mat-select" style="width:100%">
+          <option value="">— جستجو و انتخاب —</option>
+          {% regroup inventory_materials by get_kind_display as mat_groups %}
+          {% for g in mat_groups %}
+          <optgroup label="{{ g.grouper }}">
+            {% for m in g.list %}
+            <option value="{{ m.id }}">{{ m.name }} — موجودی: {{ m.quantity_on_hand|floatformat:"-3" }} {{ m.unit }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select></div>
+      <div class="col-md-3"><label class="form-label small">مقدار</label>
+        <input name="new_qty" class="form-control form-control-sm" dir="ltr"></div>
+      <div class="col-md-4 d-flex gap-2">
+        <button class="btn btn-sm btn-outline-primary"><i class="fas fa-save me-1"></i> ذخیره</button>
+        <button class="btn btn-sm btn-outline-secondary" name="action" value="reset"
+                onclick="return confirm('خطوط تخمینی ثبت‌نشده از نو ساخته شوند؟');">بازسازی از دستور ساخت</button>
+      </div>
+    </div>
+    {% endif %}
+  </form>
+</div>

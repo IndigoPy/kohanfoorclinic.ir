@@ -327,11 +327,17 @@ $(function () {
       has_coefficient: d.has_coefficient != null ? d.has_coefficient : !!info.has_coefficient,
       unit_label: d.coefficient_unit != null ? d.coefficient_unit : (info.coefficient_unit || ''),
       kind: d.kind || info.kind || 'design',
-      default_price: null,
+      default_price: null, base_price: 0, extras: [],default_price: null,
     };
 });
     return it;
   }
+
+  function breakdownHTML(it) {
+    if (!(it.extras || []).length) return '';
+    return `<div class="small text-muted mb-2">قیمت پایه ${fmt(it.base_price)}
+      ${it.extras.map(e => `+ ${esc(e.label)} (${fmt(e.amount)})`).join(' ')}</div>`;
+}
 
   const itemTotal = it => Math.max(0, (it.unit_price + designSum(it) - it.discount) * it.quantity);
   const byEl = el => { const uid = $(el).closest('.item-card').data('uid'); return items.find(i => i.uid === uid); };
@@ -416,22 +422,24 @@ $(function () {
   }
 
   function hintHTML(it) {
-    if (!it.locked && it.default_price != null && it.default_price > 0 && it.default_price !== it.unit_price) {
-    return `<div class="alert alert-light border py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-      <span>قیمت پیش‌فرض این خدمت <strong>${fmt(it.default_price)}</strong> تومان است.</span>
-      <button type="button" class="btn btn-sm btn-outline-secondary" data-act="reset-price">بازگرداندن به پیش‌فرض</button></div>`
-      + (/* ادامه‌ی منطق قبلی پیشنهاد جدول سایز */ '');
-}
-    if (it.suggested_price !== null && it.suggested_price !== undefined &&
-        Math.round(it.suggested_price) !== it.unit_price && !it.locked) {
-      return `<div class="alert alert-warning py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    let h = '';
+    if (it.extras && it.extras.length) {
+      h += `<div class="small text-muted mb-2">ریز قیمت پیش‌فرض: پایه ${fmt(it.base_price)} ` +
+           it.extras.map(e => `+ ${esc(e.label)} ${fmt(e.amount)}`).join(' ') + ' تومان</div>';
+    }
+    if (!it.locked && it.default_price > 0 && it.default_price !== it.unit_price) {
+      h += `<div class="alert alert-light border py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <span>قیمت پیش‌فرض این خدمت <strong>${fmt(it.default_price)}</strong> تومان است.</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-act="reset-price">بازگرداندن به پیش‌فرض</button></div>`;
+    }
+    if (it.suggested_price != null && Math.round(it.suggested_price) !== it.unit_price && !it.locked) {
+      h += `<div class="alert alert-warning py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <span>بر اساس طول پای ثبت‌شده، قیمت پیشنهادی جدول سایز <strong>${fmt(it.suggested_price)}</strong> تومان است.</span>
         <button type="button" class="btn btn-sm btn-warning" data-act="apply-suggested">اعمال قیمت پیشنهادی</button></div>`;
+    } else if (it.has_size && it.unit_price === 0 && it.suggested_price == null) {
+      h += `<div class="alert alert-info py-2 small mb-2">قیمت این خدمت وابسته به اندازه است؛ بعد از اندازه‌گیری کارگاه قیمت پیشنهادی ثبت می‌شود یا می‌توانید دستی وارد کنید.</div>`;
     }
-    if (it.has_size && it.unit_price === 0 && it.suggested_price == null) {
-      return `<div class="alert alert-info py-2 small mb-2">قیمت این خدمت وابسته به اندازه است؛ بعد از اندازه‌گیری کارگاه قیمت پیشنهادی ثبت می‌شود یا می‌توانید دستی وارد کنید.</div>`;
-    }
-    return '';
+    return h;
   }
 
   function cardHTML(it) {
@@ -722,10 +730,10 @@ updateTotals(it);
         <td class="text-end text-info">${fmt(designSum(it))}</td>
         <td class="text-end fw-bold text-success">${fmt(itemTotal(it))}</td></tr>`);
       if (it.item_id && it.has_schema && !it.send_to_confirmed)
-        warns.push`نحوه ساخت «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است.`;
-      if (it.unit_price + designSum(it) === 0) warns.push`قیمت «${esc(it.service_name)}» صفر است.`;
+        warns.push(`نحوه ساخت «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است.`);
+      if (it.unit_price + designSum(it) === 0) warns.push(`قیمت «${esc(it.service_name)}» صفر است.`);
       if (it.has_schema && it.specs_status !== 'completed')
-        warns.push`مشخصات «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است (بعد از ثبت، کارگاه تکمیل می‌کند).`;
+        warns.push(`مشخصات «${esc(it.service_name)}» هنوز توسط کارگاه تایید نشده است (بعد از ثبت، کارگاه تکمیل می‌کند).`);
     });
     $('#review-warnings').html(warns.length
       ? `<div class="alert alert-warning small"><strong>توجه:</strong><ul class="mb-0">${warns.map(w => `<li>${w}</li>`).join('')}</ul></div>` : '');

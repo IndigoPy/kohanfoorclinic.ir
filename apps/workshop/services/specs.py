@@ -124,6 +124,11 @@ def save_item_specs(*, item, post, user, complete):
         measurements = {'different_sizes': False, **read_meas('meas_')}
     dynamic = {f.name: _read(post, f'dyn_{f.name}', f) for f in dyn_fields}
 
+    # ضریب‌هایی که درمانگر در معاینه تعیین کرده (فرم کارگاه آن‌ها را نمایش نمی‌دهد)
+    for k, v in (item.dynamic_fields or {}).items():
+        if k.endswith('__coef') and k[:-6] in dynamic:
+            dynamic[k] = v
+
     can_route = item.status in ROUTE_EDITABLE_STATUSES
     new_route = (post.get('send_to') or '').strip() if can_route else ''
 

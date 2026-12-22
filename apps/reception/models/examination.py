@@ -1,11 +1,15 @@
 # reception/models/examination.py
-from django.db import models
-from .patient import TimeStampedModel, Patient
-from .services import Design
-from django.utils import timezone
 import jdatetime
-from ..utils import add_jalali_months
+from django.db import models
+from django.utils import timezone
 
+from ..utils import add_jalali_months
+from .patient import Patient, TimeStampedModel
+from .services import Design
+
+_FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+_J_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+             'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 # =============================
 # Observations
 # =============================
@@ -72,89 +76,31 @@ class Exercises(TimeStampedModel):
 
 class Examination(TimeStampedModel):
     NEXT_VISIT_CHOICES = ((3, '۳ ماه'), (4, '۴ ماه'), (6, '۶ ماه'), (8, '۸ ماه'), (12, '۱۲ ماه'))
-    next_visit_months = models.PositiveSmallIntegerField(
-        null=True, blank=True, choices=NEXT_VISIT_CHOICES, verbose_name="معاینه بعدی (حدودی)")
 
-    patient = models.ForeignKey(
-        Patient,
-        on_delete=models.CASCADE,
-        related_name="examinations"
-    )
-    
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="examinations")
     exam_date = models.DateTimeField(default=timezone.now)
+    doctor_name = models.CharField(max_length=200, blank=True, null=True)
 
-    doctor_name = models.CharField(
-        max_length=200,
-        blank=True,
-        null=True
-    )
+    chief_complaint = models.TextField(blank=True, null=True, verbose_name="شرح حال و شکایت اصلی")
 
-    # --------------------------------------------------------
-    # بخش شرح حال مراجع
-    # --------------------------------------------------------
-    chief_complaint = models.TextField(
-        blank=True,
-        null=True,
-        verbose_name="شرح حال و شکایت اصلی"
-    )
-    
-
-    # --------------------------------------------------------
-    # بخش مشاهدات بالینی (اضافه شدن تمایز پای چپ و راست)
-    # --------------------------------------------------------
     is_separated_observations = models.BooleanField(
-        default=False,
-        verbose_name="تمایز پای چپ و راست برای مشاهدات"
-    )
-
+        default=False, verbose_name="تمایز پای چپ و راست برای مشاهدات")
     observations = models.ManyToManyField(
-        Observation,
-        blank=True,
-        related_name="examinations_general", # تغییر related_name برای جلوگیری از تداخل
-        verbose_name="مشاهدات (حالت یکپارچه)"
-    )
-
+        Observation, blank=True, related_name="examinations_general",
+        verbose_name="مشاهدات (حالت یکپارچه)")
     observations_left = models.ManyToManyField(
-        Observation,
-        blank=True,
-        related_name="examinations_left",
-        verbose_name="مشاهدات (پای چپ)"
-    )
-
+        Observation, blank=True, related_name="examinations_left", verbose_name="مشاهدات (پای چپ)")
     observations_right = models.ManyToManyField(
-        Observation,
-        blank=True,
-        related_name="examinations_right",
-        verbose_name="مشاهدات (پای راست)"
-    )
-    # --------------------------------------------------------
+        Observation, blank=True, related_name="examinations_right", verbose_name="مشاهدات (پای راست)")
 
     prescription_services = models.JSONField(
-        blank=True,
-        null=True,
-        help_text="Temporary storage for prescribed services"
-    )
+        blank=True, null=True, help_text="Temporary storage for prescribed services")
+    prescription_designs = models.ManyToManyField(Design, blank=True, related_name="examinations")
+    exercises = models.ManyToManyField(Exercises, blank=True, related_name="examinations")
+    notes = models.TextField(blank=True, null=True)
 
-    prescription_designs = models.ManyToManyField(
-        Design,
-        blank=True,
-        related_name="examinations"
-    )
-
-    exercises = models.ManyToManyField(
-        Exercises,
-        blank=True,
-        related_name="examinations"
-    )
-
-    notes = models.TextField(
-        blank=True,
-        null=True
-    )
-
-    def __str__(self):
-        # اگر full_name یک متد یا پراپرتی در مدل Patient است، همین ساختار صحیح است.
-        return f"Examination - {self.patient.full_name}"
+    next_visit_months = models.PositiveSmallIntegerField(
+        null=True, blank=True, choices=NEXT_VISIT_CHOICES, verbose_name="معاینه بعدی (حدودی)")
 
     @property
     def next_visit_date(self):
@@ -167,9 +113,11 @@ class Examination(TimeStampedModel):
         d = self.next_visit_date
         if not d:
             return ''
-        names = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند']
         j = jdatetime.date.fromgregorian(date=d)
-        return f'حدود {names[j.month-1]} {j.year}'.translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+        return f'حدود {_J_MONTHS[j.month - 1]} {j.year}'.translate(_FA)
+
+    def __str__(self):
+        return f"Examination - {self.patient.full_name}"
 
 # =============================
 # Measurement

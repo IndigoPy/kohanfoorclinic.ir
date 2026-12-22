@@ -1,7 +1,9 @@
 {% extends 'base.html' %}
 {% load jformat %}
 {% load workshop_tags %}
+{% load static %}
 {% block title %}جزئیات سفارش - {{ patient.full_name }}{% endblock %}
+{% block extra_head %}<link href="{% static 'css/select2.min.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 
@@ -1526,7 +1528,7 @@
                                                 <i class="fas fa-ruler-combined"></i>
 
                                                 {{ design_item.design }}
-
+                                                {% if design_item.coefficient != 1 %}<span class="side-badge">×{{ design_item.coefficient|floatformat:"-2" }}</span>{% endif %}
                                                 {% if design_item.side %}
                                                     <span class="side-badge">
                                                         {{ design_item.get_side_display }}
@@ -2040,5 +2042,15 @@
 </script>
 
 {% include "workshop/partials/_reason_modal.html" %}
+{% include "workshop/partials/_item_materials.html" %}
+
+{% block extra_js %}
+<script src="{% static 'js/jquery-4.0.0.min.js' %}"></script>
+<script src="{% static 'js/select2.min.js' %}"></script>
+<script>
+$('.mat-select').select2({ dir: 'rtl', width: '100%', placeholder: 'جستجو...',
+  language: { noResults: () => 'کالایی پیدا نشد' } });
+</script>
+{% endblock %}
 
 {% endblock %}

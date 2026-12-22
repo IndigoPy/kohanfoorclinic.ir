@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load jformat %}
+{% block title %}کارتکس {{ material.name }}{% endblock %}
+{% block content %}
+<div class="py-3" dir="rtl">
+  <a href="{% url 'inventory:list' %}" class="btn btn-sm btn-outline-secondary mb-3">← انبار</a>
+  <h4 class="fw-bold">{{ material.name }}
+    <small class="text-muted">موجودی: {{ material.quantity_on_hand|floatformat:"-3" }} {{ material.unit }} | میانگین بها: {{ material.avg_cost|floatformat:"-2" }}</small></h4>
+
+  <form method="post" action="{% url 'inventory:adjust' material.id %}" class="card card-body my-3">
+    {% csrf_token %}
+    <div class="fw-bold mb-2">ثبت شمارش فیزیکی (اولین بار = موجودی اول دوره)</div>
+    <div class="row g-2">
+      <div class="col-md-3"><input name="counted" class="form-control" dir="ltr" placeholder="مقدار شمارش‌شده ({{ material.unit }})" required></div>
+      <div class="col-md-3"><input name="unit_cost" class="form-control" dir="ltr" placeholder="قیمت هر {{ material.unit }} (برای افزایش)"></div>
+      <div class="col-md-4"><input name="note" class="form-control" placeholder="توضیح"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100">ثبت</button></div>
+    </div>
+  </form>
+
+  <form method="post" action="{% url 'inventory:waste' material.id %}" class="card card-body mb-3">
+    {% csrf_token %}
+    <div class="fw-bold mb-2">ثبت ضایعات / افت</div>
+    <div class="row g-2">
+      <div class="col-md-3"><input name="qty" class="form-control" dir="ltr" placeholder="مقدار ({{ material.unit }})" required></div>
+      <div class="col-md-7"><input name="note" class="form-control" placeholder="علت (برش اشتباه، خرابی، ...)"></div>
+      <div class="col-md-2"><button class="btn btn-outline-danger w-100">ثبت</button></div>
+    </div>
+  </form>
+
+  <div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead class="table-light"><tr><th>زمان</th><th>نوع</th><th>مقدار</th><th>بهای واحد</th><th>مبلغ</th><th>مانده</th><th>توضیح</th></tr></thead>
+    <tbody>
+    {% for mv in movements %}
+      <tr>
+        <td class="small">{{ mv.occurred_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+        <td>{{ mv.get_movement_type_display }}</td>
+        <td dir="ltr" class="{% if mv.quantity < 0 %}text-danger{% else %}text-success{% endif %}">{{ mv.quantity|floatformat:"-3" }}</td>
+        <td>{{ mv.unit_cost|floatformat:"-2" }}</td><td>{{ mv.total_cost|floatformat:0 }}</td>
+        <td>{{ mv.balance_after|floatformat:"-3" }}</td>
+        <td class="small">{{ mv.note }}{% if mv.supplier %} — {{ mv.supplier }}{% endif %}
+          {% if mv.created_by %}<span class="text-muted">({{ mv.created_by.get_full_name|default:mv.created_by.username }})</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="text-muted text-center py-3">حرکتی ثبت نشده است.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+</div>
+{% endblock %}

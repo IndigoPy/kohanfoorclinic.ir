@@ -349,11 +349,6 @@ class OrderItem(TimeStampedModel):
         related_name="delivered_order_items",
         verbose_name="تحویل‌دهنده آیتم"
     )
-    # delivered_at = models.DateField(
-    #     null=True,
-    #     blank=True,
-    #     verbose_name="تاریخ تحویل واقعی آیتم"
-    # )
     
     price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     cost_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -415,31 +410,27 @@ class OrderItem(TimeStampedModel):
             return 0
         return max(0, (timezone.localdate() - self.supplier_expected_date).days)
 
+    def _pricing(self):
+        from .services import compute_item_price
+        return compute_item_price(self.service, self.dynamic_fields, self.foot_length, self.variant)
+
+    def _suggested(self):
+        """None یعنی چیزی برای پیشنهاد نیست و قیمت دستی/پیش‌فرض می‌ماند."""
+        p = self._pricing()
+        if p['source'] == 'unit' and (self.service.has_size or not p['extras']):
+            return None
+        return p
+
     @property
     def suggested_size_price(self):
-        """قیمت جدول سایز بر اساس طول پای ثبت‌شده؛ None اگر قابل محاسبه نباشد."""
-        if not getattr(self.service, 'has_size', False) or not self.foot_length:
-            return None
-        size_price = ServiceSizePrice.find_price(
-            service=self.service, foot_length=self.foot_length, variant=self.variant
-        )
-        return size_price.price if size_price else None
-    
+        p = self._suggested()
+        return p['unit_price'] if p else None
+
     def calculate_price(self):
-        if not self.service or not getattr(self.service, 'has_size', False) or not self.foot_length:
-            return
-
-        size_price = ServiceSizePrice.find_price(
-            service=self.service,
-            foot_length=self.foot_length,
-            variant=self.variant
-        )
-
-        if size_price:
-            self.price_at_order = size_price.price
-            self.cost_at_order = size_price.cost
-        
-            
+        p = self._suggested()
+        if p:
+            self.price_at_order = p['unit_price']
+            self.cost_at_order = p['cost']
         
     @property
     def formatted_discount(self):
@@ -531,38 +522,21 @@ class OrderItem(TimeStampedModel):
 # =============================
 
 class OrderItemDesign(TimeStampedModel):
-
     order = models.ForeignKey(
-        Order,
-        on_delete=models.CASCADE,
-        related_name="design_items",
-        null=True,
-        blank=True
-    )
-
+        Order, on_delete=models.CASCADE, related_name="design_items", null=True, blank=True)
     order_item = models.ForeignKey(
-        'OrderItem',
-        on_delete=models.CASCADE,
-        related_name="designs",
-        null=True,
-        blank=True
-    )
-
-    design = models.ForeignKey(
-        Design,
-        on_delete=models.PROTECT
-    )
-
+        'OrderItem', on_delete=models.CASCADE, related_name="designs", null=True, blank=True)
+    design = models.ForeignKey(Design, on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField(default=1)
 
+    # price_at_order = قیمت نهایی هر واحد قلم (= unit_price_at_order × coefficient)
     price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    unit_price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    coefficient = models.DecimalField(max_digits=6, decimal_places=2, default=1)
     cost_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
-    side = models.CharField(max_length=10, blank=True, null=True, choices=[('left', 'چپ'), ('right', 'راست')])
-
-    coefficient = models.DecimalField(max_digits=6, decimal_places=2, default=1)
-    unit_price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    # price_at_order = قیمت نهایی هر واحد قلم (= unit_price_at_order × coefficient)
+    side = models.CharField(max_length=10, blank=True, null=True,
+                            choices=[('left', 'چپ'), ('right', 'راست')])
 
     def __str__(self):
         return f"{self.design} x {self.quantity}"
@@ -572,7 +546,6 @@ class OrderItemDesign(TimeStampedModel):
 # =============================
 class OrderService:
     PRIORITY_RANK = {'normal': 0, 'fast': 1, 'urgent': 2}
-    # فقط آیتم‌هایی که هنوز به کارگاه/تامین‌کننده نرفته‌اند قابل تغییر کامل/حذف‌اند
     REMOVABLE_STATUSES = ('draft', 'pending')
 
     @staticmethod
@@ -583,6 +556,15 @@ class OrderService:
             return Decimal(str(value))
         except (InvalidOperation, ValueError, TypeError):
             raise ValueError('مقدار عددی نامعتبر است.')
+
+    @classmethod
+    def _design_amounts(cls, d):
+        """→ (قیمت واحد، ضریب، قیمت نهایی هر واحد قلم)"""
+        unit = cls._dec(d.get('unit_price', d.get('price')))
+        coef = cls._dec(d.get('coefficient', 1))
+        if coef <= 0:
+            raise ValueError('ضریب طراحی باید بزرگ‌تر از صفر باشد.')
+        return unit, coef, (unit * coef).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
 
     @staticmethod
     def _parse_order_datetime(raw_order_date):
@@ -600,14 +582,7 @@ class OrderService:
             return timezone.make_aware(gregorian_dt) if timezone.is_naive(gregorian_dt) else gregorian_dt
         except Exception:
             return order_datetime
-    @classmethod
-    def _design_amounts(cls, d):
-        unit = cls._dec(d.get('unit_price', d.get('price')))
-        coef = cls._dec(d.get('coefficient', 1))
-        if coef <= 0:
-            raise ValueError('ضریب طراحی باید بزرگ‌تر از صفر باشد.')
-        return unit, coef, (unit * coef).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
-    
+
     @classmethod
     @transaction.atomic
     def create_or_update_from_wizard(cls, order_data, is_draft=True):
@@ -617,7 +592,7 @@ class OrderService:
         order_datetime = cls._parse_order_datetime(order_data.get('order_date'))
 
         saved_item_ids = []
-        
+
         valid_items = []
         for idx, item in enumerate(items_data, start=1):
             if item.get('service_id'):
@@ -728,21 +703,23 @@ class OrderService:
                     **fields,
                 )
 
-            # قیمت جدول سایز فقط وقتی پذیرش قیمتی وارد نکرده
-            if order_item.price_at_order in (0, service.unit_price):   # منشی دستی تغییرش نداده
+            # قیمت پیشنهادی (جدول سایز / گزینه‌ها) فقط وقتی پذیرش قیمت را از پیش‌فرض تغییر نداده
+            if order_item.price_at_order in (0, (service.unit_price or 0)):
                 order_item.calculate_price()
                 order_item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
 
             for d in designs:
                 design = Design.objects.filter(id=d['design_id']).first()
                 if design:
+                    unit, coef, line = cls._design_amounts(d)
                     OrderItemDesign.objects.create(
-                        order=order, order_item=order_item, design=design,
-                        quantity=quantity, price_at_order=cls._dec(d.get('price')),
-                        cost_at_order=design.cost, side=d.get('side') or None,
+                        order=order, order_item=order_item, design=design, quantity=quantity,
+                        price_at_order=line, unit_price_at_order=unit, coefficient=coef,
+                        cost_at_order=design.cost * coef, side=d.get('side') or None,
                     )
 
             kept_ids.add(order_item.id)
+            saved_item_ids.append(order_item.id)
 
         for item_id, old in existing_items.items():
             if item_id in kept_ids:
@@ -750,7 +727,7 @@ class OrderService:
             if old.status in cls.REMOVABLE_STATUSES:
                 old.delete()
             elif old.status == 'cancelled':
-                continue          # قلم لغوشده برای سوابق نگه داشته می‌شود
+                continue
             else:
                 raise ValueError(
                     f'قلم «{old.service.name}» به کارگاه/تامین‌کننده ارسال شده و قابل حذف نیست.')
@@ -766,7 +743,6 @@ class OrderService:
         order.update_payment_status()
         order.saved_item_ids = saved_item_ids
         return order
-
 
 # =============================
 # Technician

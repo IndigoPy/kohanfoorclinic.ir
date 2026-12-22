@@ -36,6 +36,8 @@ from apps.workshop.services.order_sync import sync_order_status
 from django.urls import reverse
 
 from apps.core.notifications import notify_groups
+from apps.inventory import services as inv
+
 
 SPECS_REQUIRED_STATUSES = {
     ITEM_STATUS_MANUFACTURING, ITEM_STATUS_AWAITING_SUPPLIER}
@@ -64,15 +66,9 @@ class WorkshopWorkflowService:
             return item
 
         if not force:
-            self._validate_transition(
-                old_status=old_status,
-                new_status=new_status,
-            )
+            self._validate_transition(old_status=old_status, new_status=new_status)
 
-        self._validate_status_matches_route(
-            item=item,
-            new_status=new_status,
-        )
+        self._validate_status_matches_route(item=item, new_status=new_status)
 
         if (not force and new_status in SPECS_REQUIRED_STATUSES
                 and item.specs_status != 'completed'):
@@ -83,15 +79,11 @@ class WorkshopWorkflowService:
         description = (description or "").strip()
 
         if new_status in REASON_REQUIRED_STATUSES and not description:
-            raise InvalidWorkshopActionError(
-                'برای این تغییر وضعیت نوشتن دلیل الزامی است.'
-            )
+            raise InvalidWorkshopActionError('برای این تغییر وضعیت نوشتن دلیل الزامی است.')
 
         if new_status == ITEM_STATUS_CANCELLED:
             self._validate_cancellation(item)
-
         elif not force and old_status in PRE_RELEASE_ITEM_STATUSES:
-            # خروج از «در انتظار» یعنی ارسال به کارگاه/تولیدکننده
             self._validate_payment(item.order)
 
         if (not force and new_status == ITEM_STATUS_AWAITING_SUPPLIER
@@ -102,19 +94,15 @@ class WorkshopWorkflowService:
 
         if new_status == ITEM_STATUS_DELIVERED and delivered_at:
             if delivered_at > timezone.localdate():
-                raise InvalidWorkshopActionError(
-                    'تاریخ تحویل نمی‌تواند در آینده باشد.'
-                )
+                raise InvalidWorkshopActionError('تاریخ تحویل نمی‌تواند در آینده باشد.')
 
         update_fields = ["status", "updated_at"]
-
         item.status = new_status
 
         if new_status == ITEM_STATUS_DELIVERED:
             item.delivered_at = delivered_at or timezone.localdate()
             item.delivered_by = self.user
             update_fields.extend(["delivered_at", "delivered_by"])
-
         elif old_status == ITEM_STATUS_DELIVERED and new_status != ITEM_STATUS_DELIVERED:
             item.delivered_at = None
             item.delivered_by = None
@@ -124,11 +112,9 @@ class WorkshopWorkflowService:
             item.supplier_sent_at = timezone.localdate()
             item.supplier_received_at = None
             update_fields.extend(["supplier_sent_at", "supplier_received_at"])
-
         elif new_status == ITEM_STATUS_RECEIVED_FROM_SUPPLIER:
             item.supplier_received_at = timezone.localdate()
             update_fields.append("supplier_received_at")
-
         elif new_status == ITEM_STATUS_CANCELLED:
             item.cancel_reason = description
             item.cancelled_at = timezone.now()
@@ -137,154 +123,29 @@ class WorkshopWorkflowService:
 
         item.save(update_fields=update_fields)
 
+        # ───── انبار ─────
+        if new_status == ITEM_STATUS_MANUFACTURING:
+            inv.ensure_plan(item)
+        elif new_status == ITEM_STATUS_READY:
+            try:
+                inv.post_item_consumption(item, self.user)
+            except inv.InsufficientStockError as exc:
+                raise InvalidWorkshopActionError(str(exc))
+        elif new_status == ITEM_STATUS_CANCELLED:
+            inv.discard_unposted(item)
+
         if new_status == ITEM_STATUS_CANCELLED:
-            # قلم لغوشده از مبلغ سفارش کم می‌شود
             item.order.recalculate_total()
             item.order.update_payment_status()
 
         self._create_item_status_log(
-            item=item,
-            old_status=old_status,
-            new_status=new_status,
-            description=description,
-        )
+            item=item, old_status=old_status, new_status=new_status, description=description)
 
-        sync_order_status(
-            order=item.order,
-            updated_by=self.user,
-            create_log=True,
-        )
-        
+        sync_order_status(order=item.order, updated_by=self.user, create_log=True)
+
         self._notify_transition(item, new_status, description)
-        
+
         return item
-
-    def send_to_workshop_queue(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_WORKSHOP_QUEUE,
-            description=description,
-        )
-
-    def start_manufacturing(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_MANUFACTURING,
-            description=description,
-        )
-
-    def register_supplier_order(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION,
-            description=description,
-            
-        )
-
-    def mark_sent_to_supplier(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_AWAITING_SUPPLIER,
-            description=description,
-        )
-
-    def mark_received_from_supplier(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_RECEIVED_FROM_SUPPLIER,
-            description=description,
-        )
-
-    def mark_ready_for_fitting(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_READY_FOR_FITTING,
-            description=description,
-        )
-
-    def send_to_qc(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_QC_PENDING,
-            description=description,
-        )
-
-    def approve_qc(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_QC_APPROVED,
-            description=description,
-        )
-
-    def mark_ready(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_READY,
-            description=description,
-        )
-    
-    def mark_fitting_completed(self, item, description=""):
-        return self.transition_item(item=item, new_status=ITEM_STATUS_FITTING_COMPLETED,
-                                    description=description)
-
-    def request_revision(self, item, description=""):
-        return self.transition_item(item=item, new_status=ITEM_STATUS_NEEDS_REVISION,
-                                    description=description)
-
-    def cancel_item(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_CANCELLED,
-            description=description,
-        )
-
-    def deliver_item(self, item, description="", delivered_at=None):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_DELIVERED,
-            description=description,
-            delivered_at=delivered_at,
-        )
-
-    def resume_manufacturing(self, item, description=""):
-        return self.transition_item(
-            item=item,
-            new_status=ITEM_STATUS_MANUFACTURING,
-            description=description,
-        )
-
-    def _notify_transition(self, item, new_status, description=""):
-        order = item.order
-        label = f'«{item.service.name}» — {order.patient.full_name}'
-        reception_url = reverse('reception:patient-detail', args=[order.patient_id])
-        workshop_url = reverse('workshop:order-detail', args=[order.id])
-
-        if new_status == ITEM_STATUS_READY:
-            notify_groups(
-                ('Reception',), category='order', level='success',
-                title='قلم آماده تحویل شد',
-                message=f'{label} آماده تحویل به بیمار است.',
-                url=reception_url, exclude_user=self.user,
-            )
-        elif new_status == ITEM_STATUS_CANCELLED:
-            notify_groups(
-                ('Reception',),category='order', level='danger',
-                title='قلم لغو شد',
-                message=f'{label} لغو شد. دلیل: {description[:150]}',
-                url=reception_url, exclude_user=self.user,
-            )
-        elif new_status == ITEM_STATUS_WORKSHOP_QUEUE:
-            notify_groups(
-                ('Workshop',),category='order', level='info', title='قلم جدید در صف کارگاه',
-                message=f'{label} به صف کارگاه اضافه شد.',
-                url=workshop_url, exclude_user=self.user,
-            )
-        elif new_status == ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION:
-            notify_groups(
-                ('Workshop',), category='order', level='info',title='قلم جدید برای ثبت نزد تولیدکننده',
-                message=f'{label} منتظر ثبت نزد تولیدکننده است.',
-                url=workshop_url, exclude_user=self.user,
-            )
     
     def _lock_item(self, item):
         return (

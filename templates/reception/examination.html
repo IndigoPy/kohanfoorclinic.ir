@@ -249,7 +249,7 @@
 .design-checkbox-item input[type=checkbox] { display: none; }
 .design-checkbox-item .coef-wrap { display: none; align-items: center; gap: 6px; margin-top: 6px; }
 .design-checkbox-item input[type=checkbox]:checked ~ .coef-wrap { display: flex; }
-.coef-wrap input { max-width: 80px; text-align: center; }
+.coef-wrap input { max-width: 90px; text-align: center; }
 
 .design-checkbox-label {
     display: flex;
@@ -479,16 +479,18 @@
                         </div>
                     </div>
                     <div class="form-section">
-                    <h4 class="section-title"><i class="fas fa-calendar-check"></i> معاینه بعدی (حدودی)</h4>
-                    <div class="d-flex flex-wrap gap-2">
-                        <input type="radio" class="btn-check" name="next_visit_months" id="nv0" value="" {% if not exam.next_visit_months %}checked{% endif %}>
-                        <label class="btn btn-outline-secondary" for="nv0">تعیین نشده</label>
-                        {% for m, label in next_visit_choices %}
-                        <input type="radio" class="btn-check" name="next_visit_months" id="nv{{ m }}" value="{{ m }}" {% if exam.next_visit_months == m %}checked{% endif %}>
-                        <label class="btn btn-outline-primary" for="nv{{ m }}">{{ label }}</label>
-                        {% endfor %}
-                    </div>
-                    {% if exam.next_visit_months %}<div class="small text-muted mt-2">{{ exam.next_visit_label }}</div>{% endif %}
+                        <h4 class="section-title"><i class="fas fa-calendar-check"></i> معاینه بعدی (حدودی)</h4>
+                        <div class="d-flex flex-wrap gap-2">
+                            <input type="radio" class="btn-check" name="next_visit_months" id="nv0" value=""
+                                {% if not exam.next_visit_months %}checked{% endif %}>
+                            <label class="btn btn-outline-secondary" for="nv0">تعیین نشده</label>
+                            {% for m, label in next_visit_choices %}
+                            <input type="radio" class="btn-check" name="next_visit_months" id="nv{{ m }}" value="{{ m }}"
+                                {% if exam.next_visit_months == m %}checked{% endif %}>
+                            <label class="btn btn-outline-primary" for="nv{{ m }}">{{ label }}</label>
+                            {% endfor %}
+                        </div>
+                        {% if exam.next_visit_months %}<div class="small text-muted mt-2">{{ exam.next_visit_label }}</div>{% endif %}
                     </div>
                     <div class="sticky-actions">
                         <a href="{% url 'reception:patient-detail' patient.id %}" class="btn-action btn-cancel">انصراف</a>
@@ -505,21 +507,18 @@
 <script src="{% static 'js/jquery-4.0.0.min.js' %}"></script>
 <script src="{% static 'js/select2.min.js' %}"></script>
 
-<!-- داده‌های پایه -->
 {{ observations|json_script:"observations-data" }}
 {{ services|json_script:"services-data" }}
 {{ dynamic_fields|json_script:"dynamic-fields-data" }}
 {{ designs_data|json_script:"designs-data" }}
 {{ exercises|json_script:"exercises-data" }}
 {{ service_defaults|json_script:"service-defaults-data" }}
-<!-- داده‌های حالت ویرایش (Edit Mode Data) -->
+{{ field_options|json_script:"field-options-data" }}
+
 {{ selected_observations|default:"[]"|json_script:"selected-obs-data" }}
-
-<!-- داده‌های حالت ویرایش (Edit Mode Data) -->
-{{ selected_observations_left|default:"[]"|json_script:"selected-obs-left-data" }} <!-- اضافه شود -->
-{{ selected_observations_right|default:"[]"|json_script:"selected-obs-right-data" }} <!-- اضافه شود -->
+{{ selected_observations_left|default:"[]"|json_script:"selected-obs-left-data" }}
+{{ selected_observations_right|default:"[]"|json_script:"selected-obs-right-data" }}
 {{ selected_exercises|default:"[]"|json_script:"selected-ex-data" }}
-
 
 <script id="prescription-data" type="application/json">
     {{ prescription_data|default:"{}"|safe }}
@@ -529,127 +528,152 @@
 <script>
 $(document).ready(function () {
 
-const serviceDefaults = JSON.parse(document.getElementById('service-defaults-data')?.textContent || '{}');
-
     if (typeof jalaliDatepicker !== 'undefined') {
-    jalaliDatepicker.startWatch({
-        selector: '#exam-date',
-        autoHide: true,
-        showTodayBtn: true,
-        showEmptyBtn: true,
-        persianDigits: true
-    });
-}
-
-$('#exam-date').persianDatepicker({
-    format: 'YYYY/MM/DD',
-    autoClose: true,
-    initialValue: false,
-    persianDigit: true,
-    observer: true,
-    inputDelay: 800,
-    calendar: {
-        persian: {
-            locale: 'fa',
-            showHint: true,
-            leapYearMode: 'astronomical'
-        }
-    },
-    navigator: {
-        enabled: true,
-        scroll: { enabled: false }
-    },
-    toolbox: {
-        enabled: true,
-        calendarSwitch: { enabled: true }
+        jalaliDatepicker.startWatch({
+            selector: '#exam-date', autoHide: true, showTodayBtn: true,
+            showEmptyBtn: true, persianDigits: true
+        });
     }
-});
 
-$('#exam-date').on('focus click', function() {
-    $(this).persianDatepicker('show');
-});
+    $('#exam-date').persianDatepicker({
+        format: 'YYYY/MM/DD', autoClose: true, initialValue: false, persianDigit: true,
+        observer: true, inputDelay: 800,
+        calendar: { persian: { locale: 'fa', showHint: true, leapYearMode: 'astronomical' } },
+        navigator: { enabled: true, scroll: { enabled: false } },
+        toolbox: { enabled: true, calendarSwitch: { enabled: true } }
+    });
+    $('#exam-date').on('focus click', function () { $(this).persianDatepicker('show'); });
 
     const parseData = (id) => JSON.parse(document.getElementById(id)?.textContent || '[]');
+    const parseObj = (id) => JSON.parse(document.getElementById(id)?.textContent || '{}');
 
     const observationsData = parseData('observations-data');
     const exercisesData = parseData('exercises-data');
-    const services = parseData('services-data'); 
+    const services = parseData('services-data');
     const dynamicFields = parseData('dynamic-fields-data');
     const designs = parseData('designs-data');
+    const serviceDefaults = parseObj('service-defaults-data');
+    const fieldOptions = parseObj('field-options-data');
 
-    // لود داده‌های حالت ویرایش
     const preSelectedObs = parseData('selected-obs-data');
-    const preSelectedObsLeft = parseData('selected-obs-left-data'); // اضافه شده
-    const preSelectedObsRight = parseData('selected-obs-right-data'); // اضافه شده
+    const preSelectedObsLeft = parseData('selected-obs-left-data');
+    const preSelectedObsRight = parseData('selected-obs-right-data');
     const preSelectedEx = parseData('selected-ex-data');
-    
+
     let prePrescriptionData = {};
-    try {
-        prePrescriptionData = JSON.parse(document.getElementById('prescription-data').textContent || '{}');
-    } catch(e) {}
+    try { prePrescriptionData = JSON.parse(document.getElementById('prescription-data').textContent || '{}'); } catch (e) {}
 
     const servicesArray = Array.isArray(services) ? services : Object.values(services);
 
     // =======================
-    // مقداردهی اولیه Select2ها
+    // Select2
     // =======================
-
-    // تنظیمات پایه Select2 برای مشاهدات
     const obsSelect2Options = {
-        tags: true, 
-        placeholder: 'انتخاب یا وارد کنید...', 
-        allowClear: true,
+        tags: true, placeholder: 'انتخاب یا وارد کنید...', allowClear: true,
         data: observationsData.map(o => ({ id: o.id, text: o.name }))
     };
-
-    // 1. مقداردهی Select2 برای حالت یکپارچه
     $('select[name="observations"]').select2(obsSelect2Options);
-    if (preSelectedObs.length > 0) {
-        $('select[name="observations"]').val(preSelectedObs).trigger('change');
-    }
-
-    // 2. مقداردهی Select2 برای پای راست
+    if (preSelectedObs.length) $('select[name="observations"]').val(preSelectedObs).trigger('change');
     $('select[name="observations_right"]').select2(obsSelect2Options);
-    if (preSelectedObsRight.length > 0) {
-        $('select[name="observations_right"]').val(preSelectedObsRight).trigger('change');
-    }
-
-    // 3. مقداردهی Select2 برای پای چپ
+    if (preSelectedObsRight.length) $('select[name="observations_right"]').val(preSelectedObsRight).trigger('change');
     $('select[name="observations_left"]').select2(obsSelect2Options);
-    if (preSelectedObsLeft.length > 0) {
-        $('select[name="observations_left"]').val(preSelectedObsLeft).trigger('change');
-    }
+    if (preSelectedObsLeft.length) $('select[name="observations_left"]').val(preSelectedObsLeft).trigger('change');
 
-    // مقداردهی Select2 برای تمرینات
     $('#exercises').select2({
-        tags: true, 
-        placeholder: 'انتخاب یا وارد کنید...', 
-        allowClear: true,
+        tags: true, placeholder: 'انتخاب یا وارد کنید...', allowClear: true,
         data: exercisesData.map(e => ({ id: e.id, text: e.name }))
     });
-    // ست کردن مقادیر قبلی تمرینات
-    if (preSelectedEx.length > 0) $('#exercises').val(preSelectedEx).trigger('change');
+    if (preSelectedEx.length) $('#exercises').val(preSelectedEx).trigger('change');
 
-    // مقداردهی Select2 برای سرویس‌های تجویزی
     $('#prescription-services').select2({
-        placeholder: 'انتخاب سرویس (مثلا کفی طبی، بریس و...)',
-        allowClear: true,
+        placeholder: 'انتخاب سرویس (مثلا کفی طبی، بریس و...)', allowClear: true,
         data: servicesArray.map(s => ({ id: s.id, text: s.name }))
     });
 
     // =======================
-    // منطق ساخت فرم‌های داینامیک
+    // ضریب فیلدهای دینامیک
+    // =======================
+    function syncCoef($ctrl) {
+        const $box = $(`.coef-wrap[data-for="${$ctrl.attr('name')}"]`);
+        if (!$box.length) return;
+        const val = $ctrl.attr('type') === 'checkbox'
+            ? ($ctrl.is(':checked') ? 'true' : '') : $ctrl.val();
+        const o = (fieldOptions[$ctrl.data('fid')] || {})[val];
+        if (o && o.has_coefficient) {
+            $box.css('display', 'flex').find('.coef-unit').text(o.unit || '');
+            const $in = $box.find('input');
+            if (!$in.val()) $in.val(o.default);
+        } else {
+            $box.hide().find('input').val('');
+        }
+    }
+    $(document).on('change', '[data-fid]', function () { syncCoef($(this)); });
+
+    // =======================
+    // چک‌باکس‌های طراحی (با ضریب)
+    // =======================
+    function renderDesignCheckboxes(validDesigns, catId, sideKey, disabled = false) {
+        const inputName = sideKey === 'both' ? `designs_${catId}` : `designs_${catId}_${sideKey}`;
+        const item = d => `
+          <div class="design-checkbox-item">
+            <input type="checkbox" id="${inputName}_${d.id}" name="${inputName}" value="${d.id}" ${disabled ? 'disabled' : ''}>
+            <label class="design-checkbox-label" for="${inputName}_${d.id}">${d.name}</label>
+            ${d.has_coefficient ? `
+            <div class="coef-wrap">
+              <input type="text" inputmode="decimal" class="form-control form-control-sm"
+                     name="coef_${catId}_${sideKey}_${d.id}" value="${d.default_coefficient}" placeholder="ضریب">
+              <span class="small text-muted">${d.coefficient_unit || ''}</span>
+            </div>` : ''}
+          </div>`;
+        const group = (title, arr) => arr.length
+            ? `<div class="small fw-bold text-muted mt-2 mb-1">${title}</div>
+               <div class="design-checkbox-grid">${arr.map(item).join('')}</div>` : '';
+        if (!validDesigns.length) return `<div class="text-muted small">برای این خدمت طراحی ثبت نشده است.</div>`;
+        return group('طراحی‌ها', validDesigns.filter(d => d.kind !== 'cover')) +
+               group('روکش', validDesigns.filter(d => d.kind === 'cover'));
+    }
+
+    // =======================
+    // مقادیر پیش‌فرض
+    // =======================
+    function applyDefaults(service, safeId) {
+        dynamicFields
+            .filter(f => String(f.service_id) === String(service.id) && f.default_value)
+            .forEach(f => {
+                const el = $(`[name="dyn_${safeId}_${f.name}"]`);
+                if (f.field_type === 'checkbox') el.prop('checked', f.default_value === 'true');
+                else el.val(f.default_value);
+                if (el.data('fid') !== undefined) syncCoef(el);
+            });
+
+        const def = serviceDefaults[service.id];
+        if (!def) return;
+        const hasSide = def.designs.some(d => d.side);
+        if (hasSide) $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
+
+        def.designs.forEach(d => {
+            const sides = d.side ? [d.side] : (hasSide ? ['left', 'right'] : ['both']);
+            sides.forEach(sk => {
+                const name = sk === 'both' ? `designs_${safeId}` : `designs_${safeId}_${sk}`;
+                $(`input[name="${name}"][value="${d.design_id}"]`).prop('checked', true);
+                if (d.coefficient != null)
+                    $(`input[name="coef_${safeId}_${sk}_${d.design_id}"]`).val(d.coefficient);
+            });
+        });
+    }
+
+    // =======================
+    // ساخت فرم‌های داینامیک (کارت‌های موجود حفظ می‌شوند)
     // =======================
     function buildPrescription() {
         const selectedServiceIds = $('#prescription-services').val() || [];
         const container = $('#designs-sections');
-        
+
         if (selectedServiceIds.length === 0) {
             container.html(`
                 <div class="empty-state" id="empty-services-state">
                     <i class="fas fa-box-open"></i><h5>هیچ خدمتی انتخاب نشده است</h5>
-                </div>
-            `);
+                </div>`);
             return;
         }
 
@@ -658,17 +682,17 @@ $('#exam-date').on('focus click', function() {
             const sid = this.id.replace('card_srv_', '');
             if (!selectedServiceIds.map(String).includes(sid)) $(this).remove();
         });
-        // و داخل حلقه‌ی selectedServiceIds.forEach، اول از همه:
 
         selectedServiceIds.forEach(serviceId => {
-            if ($(`#card_srv_${serviceId}`).length) return;
+            if ($(`#card_srv_${serviceId}`).length) return;       // قبلاً ساخته شده
+
             const service = servicesArray.find(s => String(s.id) === String(serviceId));
             if (!service) return;
 
             const safeId = `srv_${service.id}`;
             const serviceDynamicFields = dynamicFields.filter(df => String(df.service_id) === String(service.id));
             let dynFieldsHtml = '';
-            
+
             serviceDynamicFields.forEach(field => {
                 let inputHtml = '';
                 const inputName = `dyn_${safeId}_${field.name}`;
@@ -676,47 +700,30 @@ $('#exam-date').on('focus click', function() {
                     inputHtml = `<input type="${field.field_type}" name="${inputName}" class="form-control">`;
                 } else if (field.field_type === 'checkbox') {
                     inputHtml = `<label class="modern-switch mt-2">
-                        <input type="checkbox" name="${inputName}" value="true">
+                        <input type="checkbox" name="${inputName}" value="true" data-fid="${field.id}">
                         <div class="switch-track"><div class="switch-thumb"></div></div><span class="switch-label text-sm fw-normal">بله / خیر</span>
                     </label>`;
                 } else if (field.field_type === 'textarea') {
                     inputHtml = `<textarea name="${inputName}" class="form-control" rows="2"></textarea>`;
                 } else if (field.field_type === 'select') {
                     const opts = (field.dropdown_options || "").split(',').filter(o => o.trim());
-                    let optionsHtml = `<option value="">انتخاب کنید...</option>` + opts.map(o => `<option value="${o.trim()}">${o.trim()}</option>`).join('');
-                    inputHtml = `<select name="${inputName}" class="form-control">${optionsHtml}</select>`;
+                    const optionsHtml = `<option value="">انتخاب کنید...</option>` +
+                        opts.map(o => `<option value="${o.trim()}">${o.trim()}</option>`).join('');
+                    inputHtml = `<select name="${inputName}" class="form-control" data-fid="${field.id}">${optionsHtml}</select>`;
                 }
+                const hasCoef = Object.values(fieldOptions[field.id] || {}).some(o => o.has_coefficient);
+                if (hasCoef) inputHtml += `
+                    <div class="coef-wrap mt-2" data-for="${inputName}" style="display:none;align-items:center;gap:6px">
+                        <input type="text" inputmode="decimal" name="${inputName}__coef" class="form-control form-control-sm" style="max-width:90px" placeholder="ضریب">
+                        <span class="small text-muted coef-unit"></span>
+                    </div>`;
                 dynFieldsHtml += `<div class="col-md-4 mb-3"><label class="form-label">${field.label}</label>${inputHtml}</div>`;
             });
 
             const validDesigns = designs.filter(d =>
-    d.service_ids && d.service_ids.map(String).includes(String(service.id))
-);
+                d.service_ids && d.service_ids.map(String).includes(String(service.id)));
 
-function renderDesignCheckboxes(catId, sideKey, disabled = false) {
-    const inputName = sideKey === 'both' ? `designs_${catId}` : `designs_${catId}_${sideKey}`;
-    const item = d => `
-      <div class="design-checkbox-item">
-        <input type="checkbox" id="${inputName}_${d.id}" name="${inputName}" value="${d.id}" ${disabled ? 'disabled' : ''}>
-        <label class="design-checkbox-label" for="${inputName}_${d.id}">${d.name}</label>
-        ${d.has_coefficient ? `
-        <div class="coef-wrap">
-          <input type="text" inputmode="decimal" class="form-control form-control-sm"
-                 name="coef_${catId}_${sideKey}_${d.id}" value="${d.default_coefficient}" placeholder="ضریب">
-          <span class="small text-muted">${d.coefficient_unit || ''}</span>
-        </div>` : ''}
-      </div>`;
-    const group = (title, arr) => arr.length
-        ? `<div class="small fw-bold text-muted mt-2 mb-1">${title}</div>
-           <div class="design-checkbox-grid">${arr.map(item).join('')}</div>` : '';
-    if (!validDesigns.length) return `<div class="text-muted small">برای این خدمت طراحی ثبت نشده است.</div>`;
-    return group('طراحی‌ها', validDesigns.filter(d => d.kind !== 'cover')) +
-           group('روکش', validDesigns.filter(d => d.kind === 'cover'));
-}
-
-
-
-            let html = `
+            const html = `
             <div class="service-card" id="card_${safeId}">
                 <div class="service-card-header">
                     <h5><i class="fas fa-stethoscope me-2"></i> ${service.name}</h5>
@@ -729,212 +736,116 @@ function renderDesignCheckboxes(catId, sideKey, disabled = false) {
                     <input type="hidden" name="type_${safeId}" value="${service.id}">
                     <div class="row mb-3">
                         <div class="col-md-3"><label class="form-label">تعداد</label><input type="number" name="quantity_${safeId}" class="form-control" min="1" value="1"></div>
-                        </div>
-                        <div class="row mb-4">${dynFieldsHtml}</div>
-                        <hr class="my-4">
+                    </div>
+                    <div class="row mb-4">${dynFieldsHtml}</div>
+                    <hr class="my-4">
                     <div id="unified_${safeId}">
                         <label class="form-label">طراحی و مشخصات (هر دو پا مشترک)</label>
-                        ${renderDesignCheckboxes(safeId, 'both')}
+                        ${renderDesignCheckboxes(validDesigns, safeId, 'both')}
                     </div>
-
                     <div id="separated_${safeId}" class="row g-4" style="display: none;">
                         <div class="col-md-6">
                             <div class="side-box right-foot">
                                 <div class="side-header">
                                     <span class="side-title">طراحی پای راست</span>
-
-                                    <button type="button"
-                                            class="btn-transfer copy-designs"
-                                            data-target="${safeId}"
-                                            data-from="right"
-                                            data-to="left">
-                                        کپی به چپ
-                                    </button>
+                                    <button type="button" class="btn-transfer copy-designs" data-target="${safeId}" data-from="right" data-to="left">کپی به چپ</button>
                                 </div>
-
-                                ${renderDesignCheckboxes(safeId, 'right', true)}
+                                ${renderDesignCheckboxes(validDesigns, safeId, 'right', true)}
                             </div>
                         </div>
-
                         <div class="col-md-6">
                             <div class="side-box left-foot">
                                 <div class="side-header">
                                     <span class="side-title">طراحی پای چپ</span>
-
-                                    <button type="button"
-                                            class="btn-transfer copy-designs"
-                                            data-target="${safeId}"
-                                            data-from="left"
-                                            data-to="right">
-                                        کپی به راست
-                                    </button>
+                                    <button type="button" class="btn-transfer copy-designs" data-target="${safeId}" data-from="left" data-to="right">کپی به راست</button>
                                 </div>
-                                ${renderDesignCheckboxes(safeId, 'left', true)}
+                                ${renderDesignCheckboxes(validDesigns, safeId, 'left', true)}
                             </div>
                         </div>
                     </div>
-
                 </div>
             </div>`;
             container.append(html);
-            
-            // === لود داده‌های فرم در حالت ویرایش (Edit Auto-Fill) ===
-            let pData = Object.values(prePrescriptionData).find(p => String(p.type_id) === String(service.id));
-            if (pData) {
-                $(`input[name="quantity_${safeId}"]`).val(pData.quantity || 1);
-                
-                // پر کردن فیلدهای داینامیک
-                if (pData.dynamic_fields) {
-                    for (const [fName, fVal] of Object.entries(pData.dynamic_fields)) {
-                        const inputEl = $(`[name="dyn_${safeId}_${fName}"]`);
-                        if (inputEl.attr('type') === 'checkbox') inputEl.prop('checked', fVal === 'true');
-                        else inputEl.val(fVal);
-                    }
+
+            // === حالت ویرایش: بارگذاری داده‌های ذخیره‌شده؛ در غیر این صورت پیش‌فرض‌ها ===
+            const pData = Object.values(prePrescriptionData).find(p => String(p.type_id) === String(service.id));
+            if (!pData) { applyDefaults(service, safeId); return; }
+
+            $(`input[name="quantity_${safeId}"]`).val(pData.quantity || 1);
+
+            if (pData.dynamic_fields) {
+                for (const [fName, fVal] of Object.entries(pData.dynamic_fields)) {
+                    const inputEl = $(`[name="dyn_${safeId}_${fName}"]`);
+                    if (inputEl.attr('type') === 'checkbox') inputEl.prop('checked', fVal === 'true');
+                    else inputEl.val(fVal);
+                    if (inputEl.data('fid') !== undefined) syncCoef(inputEl);
                 }
-                // پر کردن دیزاین‌ها (حالت یکپارچه یا تفکیک‌شده)
-                function checkDesignInputs(inputName, values) {
-                    (values || []).forEach(value => {
-                        $(`input[name="${inputName}"][value="${value}"]`).prop('checked', true);
-                    });
-                }
-                Object.entries(pData.design_coefs || {}).forEach(([sk, map]) =>
-    Object.entries(map).forEach(([id, v]) =>
-        $(`input[name="coef_${safeId}_${sk}_${id}"]`).val(v)));
-                if (pData.is_separated || pData.designs_left || pData.designs_right) {
-                    $(`.separate-sides-toggle[data-target="${safeId}"]`)
-                        .prop('checked', true)
-                        .trigger('change');
-
-                    checkDesignInputs(`designs_${safeId}_right`, pData.designs_right);
-                    checkDesignInputs(`designs_${safeId}_left`, pData.designs_left);
-                } else if (pData.designs) {
-                    checkDesignInputs(`designs_${safeId}`, pData.designs);
-                }
-
-            }else {
-                function applyDefaults(service, safeId) {
-                    dynamicFields
-                    .filter(f => String(f.service_id) === String(service.id) && f.default_value)
-                    .forEach(f => {
-                        const el = $(`[name="dyn_${safeId}_${f.name}"]`);
-                        if (f.field_type === 'checkbox') el.prop('checked', f.default_value === 'true');
-                        else el.val(f.default_value);
-                    });
-
-                    const def = serviceDefaults[service.id];
-                    if (!def) return;
-                    const hasSide = def.designs.some(d => d.side);
-                    if (hasSide) $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
-
-                    def.designs.forEach(d => {
-                        const sides = d.side ? [d.side] : (hasSide ? ['left', 'right'] : ['both']);
-                        sides.forEach(sk => {
-                            const name = sk === 'both' ? `designs_${safeId}` : `designs_${safeId}_${sk}`;
-                            $(`input[name="${name}"][value="${d.design_id}"]`).prop('checked', true);
-                            if (d.coefficient != null)
-                                $(`input[name="coef_${safeId}_${sk}_${d.design_id}"]`).val(d.coefficient);
-                        });
-                    });
-                }
-
-                applyDefaults(service, safeId);   // ← این خط اضافه شود
             }
+
+            function checkDesignInputs(inputName, values) {
+                (values || []).forEach(value => {
+                    $(`input[name="${inputName}"][value="${value}"]`).prop('checked', true);
+                });
+            }
+
+            if (pData.is_separated || pData.designs_left || pData.designs_right) {
+                $(`.separate-sides-toggle[data-target="${safeId}"]`).prop('checked', true).trigger('change');
+                checkDesignInputs(`designs_${safeId}_right`, pData.designs_right);
+                checkDesignInputs(`designs_${safeId}_left`, pData.designs_left);
+            } else if (pData.designs) {
+                checkDesignInputs(`designs_${safeId}`, pData.designs);
+            }
+
+            Object.entries(pData.design_coefs || {}).forEach(([sk, map]) =>
+                Object.entries(map).forEach(([id, v]) =>
+                    $(`input[name="coef_${safeId}_${sk}_${id}"]`).val(v)));
         });
     }
 
-$(document).on('change', '.separate-sides-toggle', function() {
-    const targetId = $(this).data('target');
-
-    if ($(this).is(':checked')) {
-        $(`#unified_${targetId}`)
-            .hide()
-            .find('input[type="checkbox"]')
-            .prop('disabled', true)
-            .prop('checked', false);
-
-        $(`#separated_${targetId}`)
-            .fadeIn()
-            .find('input[type="checkbox"]')
-            .prop('disabled', false);
-    } else {
-        $(`#separated_${targetId}`)
-            .hide()
-            .find('input[type="checkbox"]')
-            .prop('disabled', true)
-            .prop('checked', false);
-
-        $(`#unified_${targetId}`)
-            .fadeIn()
-            .find('input[type="checkbox"]')
-            .prop('disabled', false);
-    }
-});
-
+    $(document).on('change', '.separate-sides-toggle', function () {
+        const targetId = $(this).data('target');
+        if ($(this).is(':checked')) {
+            $(`#unified_${targetId}`).hide().find('input[type="checkbox"]').prop('disabled', true).prop('checked', false);
+            $(`#separated_${targetId}`).fadeIn().find('input[type="checkbox"]').prop('disabled', false);
+        } else {
+            $(`#separated_${targetId}`).hide().find('input[type="checkbox"]').prop('disabled', true).prop('checked', false);
+            $(`#unified_${targetId}`).fadeIn().find('input[type="checkbox"]').prop('disabled', false);
+        }
+    });
 
     $('#prescription-services').on('change', buildPrescription);
 
-    // =======================
-    // فعال‌سازی اولیه سرویس‌ها (برای حالت ویرایش)
-    // =======================
     if (Object.keys(prePrescriptionData).length > 0) {
         const initialServiceIds = Object.values(prePrescriptionData).map(p => p.type_id).filter(id => id);
         $('#prescription-services').val(initialServiceIds).trigger('change');
     }
 
     // =======================
-    // سوییچ نمایش مشاهدات تفکیک شده یا یکپارچه
-    // =======================
-    document.getElementById('toggle_obs_separation').addEventListener('change', function() {
-        const unifiedContainer = document.getElementById('obs_unified_container');
-        const separatedContainer = document.getElementById('obs_separated_container');
-        
-        if (this.checked) {
-            unifiedContainer.classList.add('d-none');
-            separatedContainer.classList.remove('d-none');
-        } else {
-            unifiedContainer.classList.remove('d-none');
-            separatedContainer.classList.add('d-none');
-        }
-    });
-    // =======================
-    // سوییچ نمایش مشاهدات تفکیک شده یا یکپارچه
+    // مشاهدات یکپارچه / تفکیک‌شده
     // =======================
     const toggleObsSep = document.getElementById('toggle_obs_separation');
     const unifiedContainer = document.getElementById('obs_unified_container');
     const separatedContainer = document.getElementById('obs_separated_container');
-
     function updateObsVisibility() {
-        if (toggleObsSep.checked) {
-            unifiedContainer.classList.add('d-none');
-            separatedContainer.classList.remove('d-none');
-        } else {
-            unifiedContainer.classList.remove('d-none');
-            separatedContainer.classList.add('d-none');
-        }
+        unifiedContainer.classList.toggle('d-none', toggleObsSep.checked);
+        separatedContainer.classList.toggle('d-none', !toggleObsSep.checked);
     }
-
-    // اتصال رویداد به تغییر چک‌باکس
     toggleObsSep.addEventListener('change', updateObsVisibility);
-    
-    // فراخوانی در زمان لود اولیه صفحه (برای حالت ویرایش)
     updateObsVisibility();
 
-
-        // =======================
-    // منطق تگ‌های سریع (Quick Tags)
+    // =======================
+    // تگ‌های سریع
     // =======================
     const complaintInput = document.getElementById('chief_complaint');
-    $('.quick-tag').on('click', function() {
+    $('.quick-tag').on('click', function () {
         const tagText = $(this).text();
         const currentText = complaintInput.value.trim();
-        // اگر باکس خالی نبود، یک " - " اضافه کن و سپس متن جدید
         complaintInput.value = currentText ? `${currentText} - ${tagText}` : tagText;
-        // فوکوس مجدد روی باکس متن
         complaintInput.focus();
     });
 
     // =======================
-    // منطق تبدیل گفتار به متن (Speech-to-Text)
+    // تایپ صوتی
     // =======================
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const micBtn = document.getElementById('start_speech_btn');
@@ -942,43 +853,33 @@ $(document).on('change', '.separate-sides-toggle', function() {
 
     if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
-        recognition.lang = 'fa-IR'; // تنظیم زبان به فارسی
+        recognition.lang = 'fa-IR';
         recognition.continuous = false;
         recognition.interimResults = false;
 
         micBtn.addEventListener('click', () => {
-            if (micBtn.classList.contains('recording')) {
-                recognition.stop();
-            } else {
-                recognition.start();
-            }
+            if (micBtn.classList.contains('recording')) recognition.stop();
+            else recognition.start();
         });
-
-        recognition.onstart = function() {
+        recognition.onstart = function () {
             micBtn.classList.add('recording');
             micBtn.innerHTML = '<i class="fas fa-stop"></i>';
             statusText.textContent = "در حال شنیدن... لطفاً صحبت کنید.";
             statusText.classList.add('text-danger');
         };
-
-        recognition.onresult = function(event) {
+        recognition.onresult = function (event) {
             const transcript = event.results[0][0].transcript;
             const currentText = complaintInput.value.trim();
             complaintInput.value = currentText ? `${currentText} ${transcript}` : transcript;
         };
-
-        recognition.onspeechend = function() {
-            recognition.stop();
-        };
-
-        recognition.onend = function() {
+        recognition.onspeechend = function () { recognition.stop(); };
+        recognition.onend = function () {
             micBtn.classList.remove('recording');
             micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
             statusText.textContent = "برای تایپ صوتی روی میکروفون کلیک کنید.";
             statusText.classList.remove('text-danger');
         };
-
-        recognition.onerror = function(event) {
+        recognition.onerror = function (event) {
             micBtn.classList.remove('recording');
             micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
             statusText.textContent = "خطا در تشخیص صدا! لطفاً مجدداً تلاش کنید یا تایپ کنید.";
@@ -986,65 +887,45 @@ $(document).on('change', '.separate-sides-toggle', function() {
             console.error('Speech recognition error:', event.error);
         };
     } else {
-        // اگر مرورگر از این قابلیت پشتیبانی نکند
         micBtn.style.display = 'none';
         statusText.textContent = "مرورگر شما از تایپ صوتی پشتیبانی نمی‌کند. لطفاً از مرورگر کروم استفاده کنید.";
     }
-    // copy observation
-        $(document).on('click', '.copy-observations', function () {
-            const from = $(this).data('from');
-            const to = $(this).data('to');
 
-            const fromSelector = `select[name="observations_${from}"]`;
-            const toSelector = `select[name="observations_${to}"]`;
+    // =======================
+    // کپی مشاهدات و طراحی‌ها بین دو پا
+    // =======================
+    $(document).on('click', '.copy-observations', function () {
+        const from = $(this).data('from'), to = $(this).data('to');
+        const $fromSelect = $(`select[name="observations_${from}"]`);
+        const $toSelect = $(`select[name="observations_${to}"]`);
+        const values = $fromSelect.val() || [];
 
-            const values = $(fromSelector).val() || [];
-            const $fromSelect = $(fromSelector);
-            const $toSelect = $(toSelector);
-
-            values.forEach(value => {
-                const fromOption = $fromSelect.find(`option[value="${value}"]`);
-                const optionText = fromOption.text() || value;
-
-                if ($toSelect.find(`option[value="${value}"]`).length === 0) {
-                    const newOption = new Option(optionText, value, true, true);
-                    $toSelect.append(newOption);
-                }
-            });
-
-            $toSelect.val(values).trigger('change');
+        values.forEach(value => {
+            const optionText = $fromSelect.find(`option[value="${value}"]`).text() || value;
+            if ($toSelect.find(`option[value="${value}"]`).length === 0) {
+                $toSelect.append(new Option(optionText, value, true, true));
+            }
         });
+        $toSelect.val(values).trigger('change');
+    });
 
-
-    // design copy
     $(document).on('click', '.copy-designs', function () {
         const targetId = $(this).data('target');
-        const from = $(this).data('from');
-        const to = $(this).data('to');
-
-        const fromName = `designs_${targetId}_${from}`;
-        const toName = `designs_${targetId}_${to}`;
+        const from = $(this).data('from'), to = $(this).data('to');
+        const fromName = `designs_${targetId}_${from}`, toName = `designs_${targetId}_${to}`;
 
         const selectedValues = [];
-
         $(`input[name="${fromName}"]:checked`).each(function () {
             selectedValues.push(String($(this).val()));
         });
-
         $(`input[name="${toName}"]`).each(function () {
-            const currentValue = String($(this).val());
-            $(this).prop('checked', selectedValues.includes(currentValue));
+            $(this).prop('checked', selectedValues.includes(String($(this).val())));
         });
-
         selectedValues.forEach(id => {
-    const v = $(`input[name="coef_${targetId}_${from}_${id}"]`).val();
-    if (v != null) $(`input[name="coef_${targetId}_${to}_${id}"]`).val(v);
-});
+            const v = $(`input[name="coef_${targetId}_${from}_${id}"]`).val();
+            if (v != null) $(`input[name="coef_${targetId}_${to}_${id}"]`).val(v);
+        });
     });
-
-
 });
-
 </script>
-
 {% endblock %}
