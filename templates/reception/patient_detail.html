@@ -2088,10 +2088,10 @@
 
     <!-- دکمه جدید برای حذف بیمار -->
     <form action="{% url 'reception:delete-patient' patient.id %}" method="POST" class="d-inline"
-          onsubmit="return confirm('آیا از حذف کامل این بیمار و تمام اطلاعات وابسته به او (معاینات، سفارشات و مدارک) کاملاً مطمئن هستید؟ این عملیات غیرقابل بازگشت است.');">
+          onsubmit="return confirm('این پرونده بایگانی شود؟');">
         {% csrf_token %}
         <button type="submit" class="btn text-white action-btn" style="background: #dc3545;">
-            <i class="fas fa-trash-alt me-2"></i> حذف بیمار
+            <i class="fas fa-trash-alt me-2"></i> بایگانی بیمار
         </button>
     </form>
     

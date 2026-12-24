@@ -1857,6 +1857,12 @@ $(document).ready(function () {
         allowClear: true,
         closeOnSelect: false   // مهم: بعد از انتخاب نبندد
     });
+
+    const editUrl = new URLSearchParams(location.search).get('edit');
+    if (/^\/appointments\/\d+\/update\/$/.test(editUrl)) {
+        $('<button type="button" class="btn-edit d-none"></button>')
+            .data('url', editUrl).appendTo('body').trigger('click').remove();
+    }
 });
 </script>
 <script>

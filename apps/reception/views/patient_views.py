@@ -27,6 +27,12 @@ from apps.appointments.models.choices import AppointmentType, AppointmentStatus
 from ..utils import standardize_persian_date, resolve_referrer, referrer_initial, referrer_initial_from_raw
 
 from ..models.visit import VisitFee
+from ..utils import normalize_digits
+
+
+def _foot_size(raw):
+    raw = normalize_digits(raw).strip()
+    return int(raw) if raw.isdecimal() else None
 
 def is_manager(user):
     """فقط سوپریوزر یا عضو گروه Manager اجازه ویرایش/حذف تراکنش دارد"""
@@ -44,8 +50,8 @@ def reception_dashboard(request):
 
     # الف) بیماران جدید که واقعاً منتظر معاینه هستند
     waiting_exam_new_patients = Patient.objects.filter(
-        stage='waiting_exam'
-    ).order_by('-created_at')[:12]
+    stage='waiting_exam', is_active=True
+        ).order_by('-created_at')[:12]
 
     # ب) نوبت‌های فالوآپ/تماس کلینیک که امروز حضور خورده‌اند
     waiting_exam_appointments = Appointment.objects.filter(
@@ -74,7 +80,7 @@ def reception_dashboard(request):
         # هـ) بیمارانی که حداقل یک قلمشان آماده تحویل است
     ready_patients_qs = (
         Patient.objects
-        .filter(orders__items__status='ready')
+        .filter(orders__items__status='ready', is_active=True)
         .annotate(ready_count=Count(
             'orders__items',
             filter=Q(orders__items__status='ready'),
@@ -85,26 +91,27 @@ def reception_dashboard(request):
     ready_patients_total = ready_patients_qs.count()
     ready_patients = list(ready_patients_qs[:12])
     
-    # ────── ۲. لیست کامل بیماران (برای جدول پایین) ──────
-    patients_qs = Patient.objects.all().order_by('-created_at').prefetch_related(
-        Prefetch(
-            'orders',
-            queryset=Order.objects.order_by('-created_at'),
-            to_attr='all_orders'
-        )
-    )
+        # ────── ۲. لیست بیماران ──────
+    orders_qs = (Order.objects.exclude(status__in=('draft', 'cancelled'))
+                 .order_by('-created_at')
+                 .prefetch_related('items__service'))
+    patients_qs = (Patient.objects.filter(is_active=True)
+                   .order_by('-created_at')
+                   .prefetch_related(
+                       Prefetch('orders', queryset=orders_qs, to_attr='all_orders'),
+                       'crm_tags__tag'))
 
     if search_query:
+        term = normalize_digits(search_query)
         patients_qs = patients_qs.annotate(
-            search_name=Concat('first_name', Value(' '), 'last_name', output_field=models.CharField())
+            search_name=Concat('first_name', Value(' '), 'last_name',
+                               output_field=models.CharField())
         ).filter(
             Q(search_name__icontains=search_query) |
-            Q(first_name__icontains=search_query) |
-            Q(last_name__icontains=search_query) |
-            Q(case_number__icontains=search_query) |
-            Q(phone__icontains=search_query) |
-            Q(alternative_phone__icontains=search_query) |
-            Q(national_id__icontains=search_query) |
+            Q(case_number__icontains=term) |
+            Q(phone__icontains=term) |
+            Q(alternative_phone__icontains=term) |
+            Q(national_id__icontains=term) |
             Q(reception_notes__icontains=search_query)
         )
 
@@ -112,45 +119,30 @@ def reception_dashboard(request):
     tag_id = raw_tag if raw_tag.isdigit() else ''
     if tag_id:
         patients_qs = patients_qs.filter(crm_tags__tag_id=int(tag_id)).distinct()
-    patients_qs = patients_qs.prefetch_related('crm_tags__tag')
-    
-    patients = list(patients_qs)
 
-    # پردازش اطلاعات هر بیمار برای جدول
-    for patient in patients:
-        patient.admission_date = getattr(
-            patient, 'admission_date', None) or patient.created_at
+    # ────── ۳. اول صفحه‌بندی ──────
+    page_obj = Paginator(patients_qs, 25).get_page(request.GET.get('page'))
 
-        last_order = patient.all_orders[0] if hasattr(
-            patient, 'all_orders') and patient.all_orders else None
-
-        if last_order:
-            patient.has_order = True
-            patient.last_visit_date = last_order.created_at
-            patient.last_order_date = last_order.created_at
-
-            first_item = last_order.orderitem_set.first() if hasattr(
-                last_order, 'orderitem_set') else None
-            patient.last_order_summary = first_item.service if first_item else (
-                'سفارش جدید')
-        else:
-            patient.has_order = False
-            patient.last_visit_date = None
-            patient.last_order_date = None
-            patient.last_order_summary = 'بدون سفارش'
-
-    # ────── ۳. Pagination ──────
-    paginator = Paginator(patients, 25)
-    page_obj = paginator.get_page(request.GET.get('page'))
+    # فقط همین ۲۵ نفر پردازش می‌شوند
+    for patient in page_obj:
+        last_order = patient.all_orders[0] if patient.all_orders else None
+        patient.has_order = bool(last_order)
+        patient.last_visit_date = last_order.created_at if last_order else None
+        patient.last_order_date = patient.last_visit_date
+        items = list(last_order.items.all()) if last_order else []
+        patient.last_order_summary = (
+            items[0].service.name if items
+            else 'سفارش جدید' if last_order
+            else 'بدون سفارش')
 
     # ────── ۴. AJAX جستجو ──────
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         html = render_to_string('reception/partials/patients_list.html', {
             'patients': page_obj,
             'search_query': search_query,
+            'tag_id': tag_id,
         }, request=request)
-        return JsonResponse({'html': html, 'tag_id': tag_id,})
-
+        return JsonResponse({'html': html})
     # ────── ۵. رندر نهایی ──────
     context = {
         'waiting_exam_new_patients': waiting_exam_new_patients,
@@ -204,7 +196,7 @@ def create_patient(request):
             if orthotic_name:
                 OrthoticHistoryType.objects.get_or_create(name=orthotic_name)
         
-        ref_text, ref_patient, ref_person = resolve_referrer(request.POST.get('referrer')),
+        ref_text, ref_patient, ref_person = resolve_referrer(request.POST.get('referrer'))
                 
         # --- ایجاد بیمار (بدون attached_to) ---
                 # --- ایجاد بیمار (بدون attached_to) ---
@@ -216,7 +208,7 @@ def create_patient(request):
             alternative_phone=request.POST.get('alternative_phone'),
             national_id=request.POST.get('national_id'),
             gender=request.POST.get('gender'),
-            foot_size=request.POST.get('foot_size'),
+            foot_size=_foot_size(request.POST.get('foot_size')),
             height=request.POST.get('height'),
             weight=request.POST.get('weight'),
             referrer=ref_text or None,
@@ -349,7 +341,7 @@ def edit_patient(request, patient_id):
         patient.alternative_phone = request.POST.get('alternative_phone')
         patient.national_id = request.POST.get('national_id')
         patient.gender = request.POST.get('gender')
-        patient.foot_size = request.POST.get('foot_size')
+        patient.foot_size = _foot_size(request.POST.get('foot_size'))
         patient.height = request.POST.get('height')
         patient.weight = request.POST.get('weight')
         ref_text, ref_patient, ref_person = resolve_referrer(request.POST.get('referrer'))
@@ -571,20 +563,16 @@ def patient_detail(request, patient_id):
         .order_by('-paid_at')
     )
 
-    total_orders_price = (
-        orders_qs.aggregate(total=Sum('total_price'))['total']
-        or Decimal('0')
-    )
-
     total_paid = (
         all_payments.aggregate(total=Sum('amount'))['total']
         or Decimal('0')
     )
 
-    total_remaining = total_orders_price - total_paid
-
-    if total_remaining < 0:
-        total_remaining = Decimal('0')
+    # پیش‌نویس و لغوشده بدهی حساب نمی‌شوند
+    total_remaining = sum(
+        (o.remaining_amount for o in orders if o.status not in ('draft', 'cancelled')),
+        Decimal('0'),
+    )
 
     total_overdue = Decimal('0')
 
@@ -645,10 +633,9 @@ def delete_patient(request, patient_id):
     patient_name = f"{patient.first_name} {patient.last_name}"
     
     # حذف بیمار
-    patient.delete()
-    
-    # ارسال پیام موفقیت به قالب
-    messages.success(request, f'پرونده بیمار "{patient_name}" با موفقیت حذف شد.')
+    patient.is_active = False
+    patient.save(update_fields=['is_active', 'updated_at'])
+    messages.success(request, f'پرونده بیمار "{patient_name}" بایگانی شد.')
     
     # هدایت کاربر به صفحه داشبورد یا لیست بیماران
     return redirect('reception:dashboard')

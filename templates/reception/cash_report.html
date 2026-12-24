@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load humanize jformat %}
+{% block title %}گزارش صندوق{% endblock %}
+
+{% block content %}
+<div class="py-3">
+  <h3 class="fw-bold mb-3">گزارش صندوق</h3>
+
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><input name="from" class="form-control" dir="ltr" value="{{ from_jalali }}"></div>
+    <div class="col-6 col-md-3"><input name="to" class="form-control" dir="ltr" value="{{ to_jalali }}"></div>
+    <div class="col-6 col-md-2"><button class="btn btn-primary w-100">نمایش</button></div>
+    <div class="col-6 col-md-2"><button type="button" class="btn btn-outline-secondary w-100" onclick="window.print()">چاپ</button></div>
+  </form>
+
+  <div class="alert alert-success">
+    جمع دریافتی: <strong>{{ total|floatformat:0|intcomma }} تومان</strong>
+    {% if insurance %}<div class="small">سهم بیمه (جدا از صندوق): {{ insurance|floatformat:0|intcomma }} تومان</div>{% endif %}
+  </div>
+
+  <table class="table table-bordered bg-white">
+    <thead><tr><th>روش</th><th>حساب</th><th>مبلغ</th></tr></thead>
+    <tbody>
+      {% for key, amount in groups %}
+      <tr><td>{{ key.0 }}</td><td>{{ key.1 }}</td><td>{{ amount|floatformat:0|intcomma }}</td></tr>
+      {% empty %}<tr><td colspan="3">دریافتی ثبت نشده است.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover bg-white">
+      <thead><tr><th>زمان</th><th>بیمار</th><th>بابت</th><th>روش</th><th>مبلغ</th><th>دریافت‌کننده</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.time|jformat:"%Y/%m/%d - %H:%M" }}</td>
+          <td><a href="{% url 'reception:patient-detail' r.patient.id %}">{{ r.patient.full_name }}</a></td>
+          <td>{{ r.kind }}</td>
+          <td>{{ r.method_label }}</td>
+          <td>{{ r.amount|floatformat:0|intcomma }}</td>
+          <td>{{ r.user.get_full_name|default:r.user.username|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

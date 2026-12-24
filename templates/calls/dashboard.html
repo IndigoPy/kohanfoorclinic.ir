@@ -209,6 +209,7 @@
         grid-template-columns: 150px 1fr 1.4fr auto;
         gap: .75rem;
         padding: 1.25rem;
+        grid-template-columns: 150px 150px 1fr 1.4fr auto;
     }
 
     .form-control,
@@ -595,10 +596,7 @@
     <div class="dashboard-card">
         <div class="card-header-custom">
             <div>
-                <select name="device_id" class="form-select">
-                    <option value="main-phone">گوشی اصلی</option>
-                    <option value="test-phone">گوشی تست</option>
-                </select>
+                
                 <h2 class="card-title-custom">
                     <i class="fas fa-paper-plane"></i>
                     ارسال دستور به گوشی
@@ -613,6 +611,11 @@
       action="{% url 'calls:create_command' %}"
       class="command-form">
     {% csrf_token %}
+
+    <select name="device_id" class="form-select">
+        <option value="main-phone">گوشی اصلی</option>
+        <option value="test-phone">گوشی تست</option>
+    </select>
 
     <select name="command_type"
             id="commandType"
@@ -797,8 +800,8 @@
                         <td>
                             <form method="post" action="{% url 'calls:set_tag' %}" class="action-group">
                                 {% csrf_token %}
-                                <input type="hidden" name="number" value="{{ call.number }}">
-                                <input type="hidden" name="name" value="{{ call.name|default:'' }}">
+                                <input type="hidden" name="number" value="{{ item.number }}">
+                                <input type="hidden" name="name" value="{{ item.name|default:'' }}">
 
                                 <select name="tag" class="form-select tag-select">
                                     <option value="customer">مشتری</option>
@@ -921,11 +924,11 @@
 
                                     <input type="hidden"
                                         name="number"
-                                        value="{{ item.number }}">
+                                        value="{{ call.number }}">
 
                                     <input type="hidden"
                                         name="name"
-                                        value="{{ item.name|default:'' }}">
+                                        value="{{ call.name|default:'' }}">
 
                                     <select name="tag"
                                             class="form-select tag-select"
@@ -1136,6 +1139,7 @@
                                     {{ c.get_status_display }}
                                 </span>
                             {% endif %}
+                            {% if c.error %}<div class="small text-danger">{{ c.error }}</div>{% endif %}
                         </td>
 
                         <td>

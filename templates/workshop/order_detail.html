@@ -1574,6 +1574,7 @@
                             {% if item.send_to == 'manufacturer' %}
                                 {% include "workshop/partials/_item_supplier_form.html" %}
                             {% endif %}
+                            {% include "workshop/partials/_item_materials.html" %}
                             <!-- Item update form -->
                             <div class="product-update-form">
 
@@ -2042,8 +2043,8 @@
 </script>
 
 {% include "workshop/partials/_reason_modal.html" %}
-{% include "workshop/partials/_item_materials.html" %}
 
+{% endblock %}
 {% block extra_js %}
 <script src="{% static 'js/jquery-4.0.0.min.js' %}"></script>
 <script src="{% static 'js/select2.min.js' %}"></script>
@@ -2053,4 +2054,4 @@ $('.mat-select').select2({ dir: 'rtl', width: '100%', placeholder: 'جستجو..
 </script>
 {% endblock %}
 
-{% endblock %}
+

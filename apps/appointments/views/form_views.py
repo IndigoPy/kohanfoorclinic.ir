@@ -13,12 +13,12 @@ from django.views.generic import DetailView
 from apps.calls.services import queue_sms_commands
 import re
 from apps.crm.services import log_event   # بالای فایل
-
+from apps.core.mixins import StaffRequiredMixin, staff_view
 
 logger = logging.getLogger(__name__)
 
 
-class AppointmentCreateView(CreateView):
+class AppointmentCreateView(StaffRequiredMixin, CreateView):
     model = Appointment
     form_class = AppointmentForm
     template_name = 'appointments/appointment_form.html'
@@ -71,7 +71,7 @@ class AppointmentCreateView(CreateView):
         return super().form_invalid(form)
 
 
-class AppointmentUpdateView(UpdateView):
+class AppointmentUpdateView(StaffRequiredMixin, UpdateView):
     model = Appointment
     form_class = AppointmentForm
     template_name = 'appointments/appointment_form.html'
@@ -120,7 +120,7 @@ class AppointmentUpdateView(UpdateView):
         return super().form_invalid(form)
 
     
-class AppointmentDeleteView(View):
+class AppointmentDeleteView(StaffRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
 
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -144,7 +144,7 @@ class AppointmentDeleteView(View):
                 status=500
             )
     
-class SendSMSView(View):
+class SendSMSView(StaffRequiredMixin, View):
     def post(self, request, pk):
         if not request.user.is_authenticated:
             return JsonResponse({'success': False, 'error': 'ابتدا وارد شوید.'}, status=401)
@@ -195,7 +195,7 @@ class SendSMSView(View):
         digits = str(number).translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'))
         return re.sub(r'\D', '', digits)
 
-class AppointmentDetailView(DetailView):
+class AppointmentDetailView(StaffRequiredMixin, DetailView):
     model = Appointment
     template_name = 'appointments/components/appointment_detail_modal.html'
     context_object_name = 'appointment'

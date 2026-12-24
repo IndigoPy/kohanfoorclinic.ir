@@ -520,9 +520,7 @@
 {{ selected_observations_right|default:"[]"|json_script:"selected-obs-right-data" }}
 {{ selected_exercises|default:"[]"|json_script:"selected-ex-data" }}
 
-<script id="prescription-data" type="application/json">
-    {{ prescription_data|default:"{}"|safe }}
-</script>
+{{ prescription_data|default:""|json_script:"prescription-data" }}
 <script src="{% static 'js/persian-date-simple.js' %}"></script>
 <script src="{% static 'js/jalali-datepicker.js' %}"></script>
 <script>

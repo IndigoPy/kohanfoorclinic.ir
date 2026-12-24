@@ -15,7 +15,11 @@ class CommandConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
 
-        self.group_name = 'phone_commands'
+        device_id = params.get('device_id', 'main-phone')
+        if device_id not in ('main-phone', 'test-phone'):
+            await self.close()
+            return
+        self.group_name = f'phone_commands_{device_id}'
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
         await self.send(text_data=json.dumps({'type': 'connected', 'message': 'OK'}))

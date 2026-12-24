@@ -12,9 +12,10 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
-
+# import dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 
 
 # Quick-start development settings - unsuitable for production
@@ -225,3 +226,8 @@ VISIT_FEE_DEFAULT = 0          # مبلغ پیشنهادی (تومان)
 VISIT_FEE_VALIDITY_DAYS = 365
 
 INVENTORY_ALLOW_NEGATIVE = True
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+CRM_AUTO_FOLLOWUPS_ENABLED = False  # اگر True باشد، پس از ثبت نوبت، پیامک یادآوری خودکار ارسال می‌شود

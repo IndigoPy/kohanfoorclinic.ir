@@ -83,22 +83,15 @@
     <table>
         <tr>
             <th>هر دو پا</th>
-            <td>{% for d in designs_both %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}
-            {% if design_item.coefficient != 1 %}<span class="side-badge">×{{ design_item.coefficient|floatformat:"-2" }}</span>{% endif %}
-            </td>
-            
+            <td>{% for d in designs_both %}<span class="badge">{{ d.design.name }}{% if d.coefficient != 1 %} ×{{ d.coefficient|floatformat:"-2" }} {{ d.design.coefficient_unit }}{% endif %}</span>{% empty %}—{% endfor %}</td>
         </tr>
         <tr>
             <th>پای راست</th>
-            <td>{% for d in designs_right %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}
-            {% if design_item.coefficient != 1 %}<span class="side-badge">×{{ design_item.coefficient|floatformat:"-2" }}</span>{% endif %}
-            </td>
+            <td>{% for d in designs_right %}<span class="badge">{{ d.design.name }}{% if d.coefficient != 1 %} ×{{ d.coefficient|floatformat:"-2" }} {{ d.design.coefficient_unit }}{% endif %}</span>{% empty %}—{% endfor %}</td>
         </tr>
         <tr>
             <th>پای چپ</th>
-            <td>{% for d in designs_left %}<span class="badge">{{ d.design.name }}</span>{% empty %}—{% endfor %}
-            {% if design_item.coefficient != 1 %}<span class="side-badge">×{{ design_item.coefficient|floatformat:"-2" }}</span>{% endif %}
-            </td>
+            <td>{% for d in designs_left %}<span class="badge">{{ d.design.name }}{% if d.coefficient != 1 %} ×{{ d.coefficient|floatformat:"-2" }} {{ d.design.coefficient_unit }}{% endif %}</span>{% empty %}—{% endfor %}</td>
         </tr>
     </table>
 

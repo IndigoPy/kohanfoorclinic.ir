@@ -70,4 +70,5 @@ urlpatterns = [
          views.pay_visit_fee, name='pay-visit-fee'),
     path('visit-fee/<int:fee_id>/cancel/',
          views.cancel_visit_fee, name='cancel-visit-fee'),
+    path('cash-report/', views.cash_report, name='cash-report'),
 ]

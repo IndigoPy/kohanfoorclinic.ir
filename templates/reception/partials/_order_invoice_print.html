@@ -59,8 +59,7 @@
             <div class="small text-muted mt-1">
               طراحی‌ها:
               {% for design in item.designs.all %}
-                {{ design.design.name }}{% if not forloop.last %}، {% endif %}
-                {% if design_item.coefficient != 1 %}<span class="side-badge">×{{ design_item.coefficient|floatformat:"-2" }}</span>{% endif %}
+                {{ design.design.name }}{% if design.coefficient != 1 %} ×{{ design.coefficient|floatformat:"-2" }}{% endif %}{% if not forloop.last %}، {% endif %}
               {% endfor %}
             </div>
             {% endif %}

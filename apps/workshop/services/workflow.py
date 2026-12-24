@@ -146,7 +146,73 @@ class WorkshopWorkflowService:
         self._notify_transition(item, new_status, description)
 
         return item
-    
+        # ───── عملیات ─────
+    def send_to_workshop_queue(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_WORKSHOP_QUEUE, description)
+
+    def register_supplier_order(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_PENDING_SUPPLIER_REGISTRATION, description)
+
+    def mark_sent_to_supplier(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_AWAITING_SUPPLIER, description)
+
+    def mark_received_from_supplier(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_RECEIVED_FROM_SUPPLIER, description)
+
+    def start_manufacturing(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_MANUFACTURING, description)
+
+    def resume_manufacturing(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_MANUFACTURING, description)
+
+    def mark_ready_for_fitting(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_READY_FOR_FITTING, description)
+
+    def mark_fitting_completed(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_FITTING_COMPLETED, description)
+
+    def send_to_qc(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_QC_PENDING, description)
+
+    def approve_qc(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_QC_APPROVED, description)
+
+    def request_revision(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_NEEDS_REVISION, description)
+
+    def mark_ready(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_READY, description)
+
+    def deliver_item(self, item, description="", delivered_at=None):
+        return self.transition_item(
+            item, ITEM_STATUS_DELIVERED, description, delivered_at=delivered_at)
+
+    def cancel_item(self, item, description=""):
+        return self.transition_item(item, ITEM_STATUS_CANCELLED, description)
+
+    def _notify_transition(self, item, new_status, description):
+        targets = {
+            ITEM_STATUS_WORKSHOP_QUEUE: ('Workshop', 'قلم جدید در صف کارگاه', 'info'),
+            ITEM_STATUS_NEEDS_REVISION: ('Workshop', 'قلم نیازمند اصلاح', 'warning'),
+            ITEM_STATUS_READY: ('Reception', 'قلم آماده تحویل', 'success'),
+            ITEM_STATUS_CANCELLED: ('Reception', 'قلم لغو شد', 'danger'),
+        }
+        if new_status not in targets:
+            return
+
+        group, title, level = targets[new_status]
+        message = f'«{item.service.name}» — {item.order.patient.full_name}'
+        if description and new_status in REASON_REQUIRED_STATUSES:
+            message += f': {description[:150]}'
+
+        if group == 'Workshop':
+            url = reverse('workshop:order-detail', args=[item.order_id])
+        else:
+            url = reverse('reception:patient-detail', args=[item.order.patient_id])
+
+        notify_groups((group,), title=title, message=message, url=url,
+                      category='order', level=level, exclude_user=self.user)
+        
     def _lock_item(self, item):
         return (
             OrderItem.objects.select_for_update()

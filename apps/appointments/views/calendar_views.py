@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from django.views import View
 from ..models.appointment import Appointment
 from django.views.generic import TemplateView
-
+from apps.core.mixins import StaffRequiredMixin, staff_view
 
 def get_patient_name(patient):
     if not patient:
@@ -16,7 +16,7 @@ def get_patient_name(patient):
     return full_name if full_name else str(patient)
 
 
-class CalendarApiView(View):
+class CalendarApiView(StaffRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         appointments = Appointment.objects.all()
         events = []
@@ -75,5 +75,5 @@ class CalendarApiView(View):
         return JsonResponse(events, safe=False)
 
 
-class CalendarTemplateView(TemplateView):
+class CalendarTemplateView(StaffRequiredMixin, TemplateView):
     template_name = 'appointments/calendar.html'

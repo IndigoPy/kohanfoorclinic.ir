@@ -80,6 +80,9 @@
   <details>
     <summary><i class="fas fa-clinic-medical" aria-hidden="true"></i>مدیریت کلینیک</summary>
     <div class="sub">
+      {% if user|has_group:"Reception,Examiner" %}
+      <a href="{% url 'reception:cash-report' %}">گزارش صندوق</a>
+      {% endif %}
       <span class="pending">گزارش‌ها و آمار <small>غیرفعال</small></span>
       <span class="pending">مدیریت پرسنل <small>غیرفعال</small></span>
       <span class="pending">انبار و موجودی <small>غیرفعال</small></span>

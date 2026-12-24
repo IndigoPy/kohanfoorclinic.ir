@@ -305,7 +305,7 @@ def edit_examination(request, exam_id):
         'selected_observations_left': list(exam.observations_left.values_list('id', flat=True)),
         'selected_observations_right': list(exam.observations_right.values_list('id', flat=True)),
         'selected_exercises': list(exam.exercises.values_list('id', flat=True)),
-        'prescription_data': json.dumps(ps, ensure_ascii=False),
+        'prescription_data': ps,  
         'persian_exam_date': persian_date,
         'current_persian_date': persian_date,
         **_form_context(),

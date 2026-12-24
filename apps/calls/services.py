@@ -36,7 +36,7 @@ def _notify_phone(commands):
 
     for cmd in commands:
         try:
-            async_to_sync(layer.group_send)('phone_commands', {
+            async_to_sync(layer.group_send)(f'phone_commands_{cmd.device_id}', {
                 'type': 'new_command',
                 'id': cmd.id,
                 'command_type': cmd.command_type,

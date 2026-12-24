@@ -88,3 +88,28 @@ class VisitFee(TimeStampedModel):
     def suggested_reason(cls, patient):
         return 'renewal' if cls.objects.filter(
             patient=patient, status__in=(cls.STATUS_PAID, cls.STATUS_WAIVED)).exists() else 'initial'
+        
+class PrintSettings(models.Model):
+    """تنظیمات رسید حرارتی (فقط یک ردیف)."""
+    logo = models.ImageField('لوگو', upload_to='print/', blank=True, null=True)
+    logo_width = models.PositiveSmallIntegerField('عرض لوگو (میلی‌متر)', default=28)
+    receipt_header = models.TextField(
+        'سربرگ رسید', blank=True, default='کلینیک سلامت پا کهن',
+        help_text='هر خط جدا چاپ می‌شود؛ خط اول درشت‌تر است.')
+    receipt_footer = models.TextField(
+        'پانویس رسید', blank=True, default='از اعتماد شما سپاسگزاریم\nkohanfootclinic.ir')
+
+    class Meta:
+        verbose_name = 'تنظیمات چاپ'
+        verbose_name_plural = 'تنظیمات چاپ'
+
+    def __str__(self):
+        return 'تنظیمات چاپ'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]

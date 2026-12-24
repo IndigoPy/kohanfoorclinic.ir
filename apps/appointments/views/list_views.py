@@ -6,9 +6,9 @@ from django_filters.views import FilterView
 from ..models import Appointment
 from ..filters import AppointmentFilter
 from ..forms.appointment import AppointmentForm
+from apps.core.mixins import StaffRequiredMixin, staff_view
 
-
-class AppointmentListView(FilterView):
+class AppointmentListView(StaffRequiredMixin, FilterView):
     model = Appointment
     template_name = 'appointments/appointment_list.html'
     context_object_name = 'appointments'

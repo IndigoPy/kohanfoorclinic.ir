@@ -17,8 +17,9 @@ import jdatetime
 from django.contrib.auth.decorators import login_required
 import logging
 from django.utils.encoding import force_str
+from apps.core.mixins import StaffRequiredMixin, staff_view
 
-class AppointmentCalendarAPIView(View):
+class AppointmentCalendarAPIView(StaffRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         # تقویم معمولا تاریخ شروع و پایان ویوی فعلی خود را می فرستد
         start_date = request.GET.get('start')
@@ -64,6 +65,7 @@ class AppointmentCalendarAPIView(View):
         return colors.get(app_type, '#007bff') # آبی پیش‌فرض
 
 
+@staff_view
 def calendar_events_api(request):
     # FullCalendar این دو پارامتر را خودش ارسال می‌کند
     start_date_str = request.GET.get('start')
@@ -109,6 +111,7 @@ def calendar_events_api(request):
     return JsonResponse(events, safe=False)
 
 
+@staff_view
 @require_http_methods(["POST"])
 def update_event_time(request):
     try:
@@ -174,7 +177,7 @@ def update_event_time(request):
         return JsonResponse({'error': str(e)}, status=400)
 
 
-
+@staff_view
 def load_dynamic_fields(request):
     """
     این ویو نوع نوبت را از طریق AJAX دریافت کرده و فقط HTML فیلدهای مربوطه را برمی‌گرداند.
@@ -193,7 +196,8 @@ def load_dynamic_fields(request):
     })
 
 
-class ToggleSMSStatusView(View):
+class ToggleSMSStatusView(StaffRequiredMixin, View):
+
     def post(self, request, pk):
         appointment = get_object_or_404(Appointment, pk=pk)
 
@@ -247,7 +251,7 @@ logger = logging.getLogger(__name__)
 
 
 
-@login_required
+@staff_view
 @require_POST
 def update_appointment_status(request):
     NOTE_STATUSES = {'canceled', 'no_show', 'rescheduled'}

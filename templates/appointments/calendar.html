@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        calendar.refetchEvents();
+        clinicCalendar.refetchEvents()
     })
     .catch(() => {
         alert('خطای ارتباط با سرور');
@@ -431,7 +431,7 @@ document.addEventListener('DOMContentLoaded', function() {
     );
 
     // باز کردن مدال
-    const modal = new bootstrap.Modal(document.getElementById('appointmentDetailModal'));
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('appointmentDetailModal'));
     modal.show();
 
     // دریافت جزئیات با AJAX
@@ -455,14 +455,12 @@ document.addEventListener('DOMContentLoaded', function() {
 },
 
 
-        windowResize: function(arg) {
-            if (window.innerWidth < 768) {
-                clinicCalendar.changeView('timeGridDay');
-                clinicCalendar.setOption('height', 'auto');
-            } else {
-                clinicCalendar.changeView('timeGridDay');
-                clinicCalendar.setOption('height', 750);
-            }
+        windowResize: function () {
+            const mobile = window.innerWidth < 768;
+            if (mobile === isMobile) return;
+            isMobile = mobile;
+            clinicCalendar.changeView(mobile ? 'timeGridDay' : 'timeGridWeek');
+            clinicCalendar.setOption('height', mobile ? 'auto' : 750);
         }
     });
 
@@ -481,6 +479,50 @@ document.addEventListener('sidebarDateSelected', function(e) {
     }
 });
 
+
+function postJson(url, body) {
+    return fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+        body: JSON.stringify(body)
+    }).then(async r => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.success) throw new Error(data.error || data.message || 'عملیات ناموفق بود.');
+        return data;
+    });
+}
+
+// تغییر وضعیت
+$(document).on('click', '.btn-set-status', function () {
+    const id = $(this).data('id'), status = $(this).data('status');
+    let note = '';
+    if (['canceled', 'no_show', 'rescheduled'].includes(status)) {
+        note = prompt('توضیحات (اختیاری):');
+        if (note === null) return;
+    }
+    postJson('{% url "appointments:api_update_appointment_status" %}', {id, status, note})
+        .then(() => {
+            bootstrap.Modal.getInstance(document.getElementById('appointmentDetailModal')).hide();
+            clinicCalendar.refetchEvents();
+        })
+        .catch(e => alert(e.message));
+});
+
+// وضعیت پیامک‌ها
+$(document).on('change', '.modal-sms-toggle', function () {
+    const box = this, state = box.checked;
+    postJson(`/appointments/${$(box).data('id')}/toggle-sms-status/`,
+             {sms_type: $(box).data('sms-type'), state})
+        .then(() => $(box).closest('.d-flex.justify-content-between').find('.sms-state-label')
+            .toggleClass('bg-success', state).toggleClass('bg-secondary', !state)
+            .text(state ? 'ارسال شده' : 'ارسال نشده'))
+        .catch(e => { box.checked = !state; alert(e.message); });
+});
+
+// ویرایش: فرم در صفحه‌ی لیست باز می‌شود
+$(document).on('click', '.btn-edit', function () {
+    location.href = '{% url "appointments:list" %}?edit=' + encodeURIComponent($(this).data('url'));
+});
 
 </script>
 {% endblock %}

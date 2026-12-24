@@ -67,6 +67,7 @@ class PendingCommand(models.Model):
     is_done = models.BooleanField(default=False)  # برای سازگاری با کد قبلی
     created_at = models.DateTimeField(auto_now_add=True)
     done_at = models.DateTimeField(blank=True, null=True)
+    error = models.CharField(max_length=255, blank=True, default='')
     device_id = models.CharField(max_length=50, default='main-phone', db_index=True)
 
     def __str__(self):

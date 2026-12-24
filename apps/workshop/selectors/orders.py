@@ -19,6 +19,7 @@ def workshop_orders_queryset():
         'service', 'variant', 'specs_completed_by', 'delivered_by',
     ).prefetch_related(
         'designs__design', 'service__measurements', 'service__dynamic_fields',
+        'materials__material',
     ).order_by('expected_delivery_date', 'created_at')
 
     return Order.objects.filter(
@@ -27,7 +28,7 @@ def workshop_orders_queryset():
         'patient', 'examination', 'created_by', 'ready_by',
     ).prefetch_related(
         Prefetch('items', queryset=workshop_items, to_attr='workshop_items'),
-        'scans__technician','materials__material',
+        'scans__technician',
     ).distinct()
     
 def apply_quick_filter(orders, quick):

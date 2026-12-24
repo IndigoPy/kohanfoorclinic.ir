@@ -17,8 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from apps.core.views import custom_403_view 
+from apps.core.media import protected_media
+
 urlpatterns = [
     path('', include('apps.users.urls')),
+    path('media/<path:path>', protected_media, name='protected-media'),
     path('admin/', admin.site.urls),
     path('users/', include('apps.users.urls')),
     path('core/', include('apps.core.urls')),

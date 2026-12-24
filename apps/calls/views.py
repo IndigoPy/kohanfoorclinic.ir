@@ -61,6 +61,7 @@ class CallLogCreateView(APIView):
                 obj, created = CallLog.objects.get_or_create(
                     unique_hash=h,
                     defaults={
+                        'device_id': item.get('device_id', 'main-phone'),
                         'name': item.get('name'),
                         'number': item['number'],
                         'call_type': item['call_type'],
@@ -94,6 +95,7 @@ class SmsLogCreateView(APIView):
                 obj, created = SmsLog.objects.get_or_create(
                     unique_hash=h,
                     defaults={
+                        'device_id': item.get('device_id', 'main-phone'),
                         'name': item.get('name'),
                         'number': item['number'],
                         'sms_type': item['sms_type'],
@@ -194,7 +196,8 @@ class PendingCommandsView(APIView):
     def get(self, request):
         check_api_key(request)
         device_id = request.GET.get('device_id', 'main-phone')
-        commands = PendingCommand.objects.filter(status='pending').order_by('id')[:10]
+        commands = PendingCommand.objects.filter(
+            status='pending', device_id=device_id).order_by('id')[:10]
         data = [{
             'id': c.id,
             'command_type': c.command_type,
@@ -251,7 +254,7 @@ def create_command(request):
             status='pending',
             device_id=device_id,
         )
-    return redirect('dashboard')
+        return redirect('calls:dashboard')
 
 @staff_member_required
 @require_POST
@@ -264,7 +267,7 @@ def set_tag(request):
             number=number,
             defaults={'tag': tag, 'name': name or ''}
         )
-    return redirect(request.META.get('HTTP_REFERER', 'dashboard'))
+    return redirect(request.META.get('HTTP_REFERER') or 'calls:dashboard')
 
 
 class WaitCommandsView(APIView):
