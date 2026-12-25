@@ -10,7 +10,7 @@ from ..models import Examination
 
 
 @login_required
-@group_required('Reception')
+@group_required('Reception', 'Examiner')
 @require_POST
 def send_exam_for_measurement(request, exam_id):
     exam = get_object_or_404(Examination.objects.select_related('patient'), id=exam_id)

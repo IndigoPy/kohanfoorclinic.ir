@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import notification_views as nv
 from . import views
+from .manager_views import manager_dashboard
 
 urlpatterns = [
     path('dashboard/', views.main_dashboard, name='main-dashboard'),
@@ -16,4 +17,5 @@ urlpatterns = [
     path('notifications/<int:pk>/toggle/', nv.notification_toggle, name='notification-toggle'),
     path('notifications/<int:pk>/delete/', nv.notification_delete, name='notification-delete'),
     path('notifications/settings/', nv.notification_settings, name='notifications-settings'),
+    path('manager/', manager_dashboard, name='manager-dashboard'),
 ]

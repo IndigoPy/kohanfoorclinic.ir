@@ -17,6 +17,11 @@ from ..models import (
     ServiceDynamicField, ServiceFieldOption, Services, ServicesCategory,
 )
 from ..utils import normalize_digits, parse_jalali_datetime, to_persian_date_str
+from datetime import timedelta
+
+import jdatetime
+
+from apps.appointments.models import Appointment
 
 
 # =====================================================================
@@ -207,7 +212,7 @@ def _form_context():
 # =====================================================================
 
 @login_required
-@group_required('Reception')
+@group_required('Reception', 'Examiner')
 def create_examination(request, patient_id):
     patient = get_object_or_404(Patient, id=patient_id)
 
@@ -222,7 +227,7 @@ def create_examination(request, patient_id):
 
         examination = Examination.objects.create(
             patient=patient,
-            doctor_name=request.user.get_full_name(),
+            doctor_name=request.user.get_full_name() or request.user.username,
             chief_complaint=request.POST.get('chief_complaint', '').strip(),
             notes=request.POST.get('notes', '').strip(),
             exam_date=exam_date,
@@ -259,7 +264,7 @@ def create_examination(request, patient_id):
 # =====================================================================
 
 @login_required
-@group_required('Reception')
+@group_required('Reception', 'Examiner')
 def edit_examination(request, exam_id):
     exam = get_object_or_404(Examination, id=exam_id)
 
@@ -328,3 +333,33 @@ def delete_examination(request, exam_id):
     exam.delete()
     messages.success(request, 'معاینه با موفقیت حذف شد.')
     return redirect('reception:patient-detail', patient_id=patient_id)
+
+@login_required
+@group_required('Examiner', 'Reception')
+def exam_queue(request):
+    today = timezone.localdate()
+
+    # پرونده‌های تازه؛ محدودیت ۷ روزه برای اینکه پرونده‌های قدیمی لیست را پر نکنند
+    new_patients = (Patient.objects
+                    .filter(is_active=True, stage='waiting_exam',
+                            admission_date__gte=today - timedelta(days=7))
+                    .order_by('created_at'))
+
+    # فالوآپ‌هایی که امروز حاضرند و هنوز معاینه نشده‌اند
+    appointments = (Appointment.objects
+                    .filter(date=jdatetime.date.fromgregorian(date=today),
+                            status='waiting',
+                            appointment_type__in=['follow_up', 'clinic_call'],
+                            patient__isnull=False)
+                    .exclude(patient__examinations__exam_date__date=today)
+                    .select_related('patient')
+                    .order_by('start_time'))
+
+    done_today = (Examination.objects.filter(exam_date__date=today)
+                  .select_related('patient').order_by('-created_at'))
+
+    return render(request, 'reception/exam_queue.html', {
+        'new_patients': new_patients,
+        'appointments': appointments,
+        'done_today': done_today,
+    })

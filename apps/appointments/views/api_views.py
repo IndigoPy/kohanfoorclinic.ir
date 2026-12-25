@@ -18,6 +18,7 @@ from django.contrib.auth.decorators import login_required
 import logging
 from django.utils.encoding import force_str
 from apps.core.mixins import StaffRequiredMixin, staff_view
+from ..services.conflicts import conflict_message
 
 class AppointmentCalendarAPIView(StaffRequiredMixin, View):
     def get(self, request, *args, **kwargs):
@@ -160,6 +161,13 @@ def update_event_time(request):
         else:
             return JsonResponse({'error': 'داده معتبر برای تغییر زمان ارسال نشده است'}, status=400)
 
+        if appointment.appointment_type != 'clinic_call':
+            error = conflict_message(appointment.date, appointment.start_time,
+                                     appointment.end_time, exclude_pk=appointment.pk)
+            if error:
+                return JsonResponse({'error': error}, status=400)
+
+        appointment._changed_by = request.user
         appointment.save()
 
         return JsonResponse({

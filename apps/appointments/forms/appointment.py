@@ -5,6 +5,8 @@ import logging
 from django_jalali.forms import jDateField
 from django.urls import reverse
 from ...reception.utils import resolve_referrer, referrer_initial
+from datetime import datetime, timedelta
+from ..services.conflicts import conflict_message
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +226,31 @@ class AppointmentForm(forms.ModelForm):
     def clean_date(self):
         value = self.cleaned_data.get('date')
         return value
+    
+    def clean(self):
+        cleaned = super().clean()
+        date, start = cleaned.get('date'), cleaned.get('start_time')
+        if not date or not start:
+            return cleaned
 
+        old = self.instance          # هنوز مقادیر قبلی را دارد
+        end = cleaned.get('end_time')
+
+        # ساعت پایان در فرم نیست؛ مدت قبلی حفظ می‌شود
+        if 'end_time' not in self.data and old.pk and old.start_time and old.end_time:
+            day = datetime(2000, 1, 1)
+            length = (datetime.combine(day, old.end_time)
+                      - datetime.combine(day, old.start_time))
+            end = (datetime.combine(day, start) + length).time()
+            cleaned['end_time'] = end
+
+        moved = not old.pk or old.date != date or old.start_time != start
+        if moved and cleaned.get('appointment_type') != 'clinic_call':
+            error = conflict_message(date, start, end, exclude_pk=old.pk)
+            if error:
+                self.add_error('start_time', error)
+        return cleaned
+    
     def _set_referrer_choice(self):
         field = self.fields['referrer']
         choice = None

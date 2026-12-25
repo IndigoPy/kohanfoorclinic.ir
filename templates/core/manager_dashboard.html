@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}داشبورد مدیر{% endblock %}
+
+{% block content %}
+<div class="py-3">
+  <h3 class="fw-bold mb-3">داشبورد مدیر</h3>
+
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-5 col-md-3"><input name="from" class="form-control" dir="ltr" value="{{ from_jalali }}"></div>
+    <div class="col-5 col-md-3"><input name="to" class="form-control" dir="ltr" value="{{ to_jalali }}"></div>
+    <div class="col-2"><button class="btn btn-primary w-100">نمایش</button></div>
+  </form>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card p-3">فروش ({{ orders_count }} سفارش)
+      <strong class="fs-4">{{ sales|floatformat:0|intcomma }}</strong></div></div>
+    <div class="col-md-4"><div class="card p-3">دریافتی
+      <strong class="fs-4">{{ received|floatformat:0|intcomma }}</strong>
+      <small>از این مبلغ، ویزیت: {{ visit_total|floatformat:0|intcomma }}</small></div></div>
+    <div class="col-md-4"><div class="card p-3">سود پس از کسر مواد
+      <strong class="fs-4">{{ profit|floatformat:0|intcomma }}</strong>
+      <small>تحویل‌شده {{ revenue|floatformat:0|intcomma }} − مواد {{ cost|floatformat:0|intcomma }}</small>
+      {% if no_cost %}<small class="text-danger">{{ no_cost }} قلم از {{ items_count }} قلم مصرف مواد ثبت‌شده ندارد.</small>{% endif %}</div></div>
+    <div class="col-md-4"><div class="card p-3">کل بدهی فعلی
+      <strong class="fs-4 text-danger">{{ debt_total|floatformat:0|intcomma }}</strong>
+      <small>از سفارش‌های تحویل‌شده: {{ debt_delivered|floatformat:0|intcomma }}</small></div></div>
+    <div class="col-md-4"><div class="card p-3">میانگین زمان تحویل (روز)
+      <strong class="fs-4">{{ avg_days|default_if_none:"—" }}</strong>
+      <small>تحویل به‌موقع: {% if on_time_pct is None %}—{% else %}{{ on_time_pct }}٪{% endif %}</small></div></div>
+    <div class="col-md-4"><div class="card p-3">اقلام دیرکرددار فعلی
+      <strong class="fs-4 text-danger">{{ late_count }}</strong></div></div>
+  </div>
+
+  <h5>به تفکیک خدمت (تحویل‌شده در بازه)</h5>
+  <div class="table-responsive"><table class="table bg-white">
+    <tr><th>خدمت</th><th>تعداد</th><th>درآمد</th><th>مواد</th><th>سود</th><th>روز تا تحویل</th></tr>
+    {% for s in services %}
+    <tr><td>{{ s.name }}</td><td>{{ s.count }}</td><td>{{ s.revenue|floatformat:0|intcomma }}</td>
+        <td>{{ s.cost|floatformat:0|intcomma }}</td><td>{{ s.profit|floatformat:0|intcomma }}</td><td>{{ s.avg_days }}</td></tr>
+    {% empty %}<tr><td colspan="6">داده‌ای نیست.</td></tr>{% endfor %}
+  </table></div>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <h5>بیشترین بدهکاران</h5>
+      <table class="table bg-white">
+        {% for d in debtors %}
+        <tr><td><a href="{% url 'reception:patient-detail' d.patient.id %}">{{ d.patient.full_name }}</a></td>
+            <td>{{ d.amount|floatformat:0|intcomma }}</td></tr>
+        {% empty %}<tr><td>بدهی ثبت نشده است.</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="col-lg-6">
+      <h5>قدیمی‌ترین دیرکردها</h5>
+      <table class="table bg-white">
+        {% for i in late %}
+        <tr><td><a href="{% url 'reception:patient-detail' i.order.patient_id %}">{{ i.order.patient.full_name }}</a></td>
+            <td>{{ i.service.name }}</td><td class="text-danger">{{ i.late_days }} روز</td></tr>
+        {% empty %}<tr><td>دیرکردی نیست.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

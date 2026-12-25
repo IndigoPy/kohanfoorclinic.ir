@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}گزارش {{ jdate }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width:1000px">
+  <h4 class="fw-bold">{{ report.user.get_full_name|default:report.user.username }} — {{ jdate }}</h4>
+  <p>وضعیت: <strong>{{ report.get_status_display }}</strong>
+    {% if report.final_score is not None %} | نمره نهایی: <strong class="fs-4">{{ report.final_score }}</strong> از ۱۰۰{% endif %}
+    {% if result %} | پوشش: {{ result.coverage }}٪{% endif %}</p>
+  {% for title, rows in values %}
+  <div class="card card-body mb-2"><h6 class="fw-bold text-primary">{{ title }}</h6><div class="row g-2">
+    {% for label, v, kind, system in rows %}
+    <div class="{% if kind == 'text' %}col-md-6{% else %}col-6 col-md-3{% endif %}"><span class="text-muted small d-block">{{ label }}</span>
+      <strong>{% if kind == 'bool' %}بله{% else %}{{ v }}{% endif %}</strong>
+      {% if system is not None %}<span class="badge bg-warning text-dark">سیستم: {{ system }}</span>{% endif %}</div>
+    {% endfor %}
+  </div></div>
+  {% endfor %}
+  <p>مجموع دریافتی روز: <strong>{{ money_total }}</strong> تومان</p>
+
+  {% if report.status != 'draft' %}
+  <form method="post">{% csrf_token %}
+    <h5 class="fw-bold mt-4">ارزیابی</h5>
+    <fieldset {% if not can_review %}disabled{% endif %}>
+      <div class="row g-2 mb-2">
+        <div class="col-4 col-md-2"><label class="form-label small">هدف فالوآپ</label><input name="fu_target" class="form-control" value="{{ report.fu_target }}"></div>
+        <div class="col-4 col-md-2"><label class="form-label small">هدف احیا</label><input name="revive_target" class="form-control" value="{{ report.revive_target }}"></div>
+        <div class="col-md-8"><label class="form-label small">علت تعدیل هدف</label><input name="target_reason" class="form-control" value="{{ report.target_reason }}"></div>
+      </div>
+      {% for title, rows in rubric %}
+      <div class="card mb-2"><div class="card-header fw-bold">{{ title }}</div><div class="card-body py-1">
+        {% for code, label, mx, kind, s in rows %}
+        <div class="row g-2 align-items-center py-1 border-bottom">
+          <div class="col-md-4">{{ label }} <span class="text-muted small">({{ mx }})</span></div>
+          <div class="col-md-3">{% if kind == 'check' %}
+            <select name="v_{{ code }}" class="form-select form-select-sm"><option value="">انتخاب کنید</option>
+              <option value="yes" {% if s.v == 'yes' %}selected{% endif %}>انجام شد</option><option value="no" {% if s.v == 'no' %}selected{% endif %}>انجام نشد</option></select>
+            {% else %}<div class="input-group input-group-sm"><input name="done_{{ code }}" class="form-control" placeholder="انجام معتبر" value="{{ s.done|default_if_none:'' }}"><span class="input-group-text">از</span><input name="target_{{ code }}" class="form-control" placeholder="هدف" value="{{ s.target|default_if_none:'' }}"></div>{% endif %}</div>
+          <div class="col-4 col-md-2"><label class="small"><input type="checkbox" name="na_{{ code }}" {% if s.na %}checked{% endif %}> فاقد فرصت</label></div>
+          <div class="col-8 col-md-3"><input name="note_{{ code }}" class="form-control form-control-sm" placeholder="شاهد / توضیح" value="{{ s.note|default_if_none:'' }}"></div>
+        </div>
+        {% endfor %}
+      </div></div>
+      {% endfor %}
+      <div class="card card-body mb-2"><h6 class="fw-bold">امتیاز منفی</h6>
+        {% for p in report.penalties %}<div>{{ p.label }}: −{{ p.points }} ({{ p.evidence }})
+          {% if can_review %}<label class="text-danger small"><input type="checkbox" name="del_penalty_{{ forloop.counter0 }}"> حذف</label>{% endif %}</div>{% endfor %}
+        {% if can_review %}<div class="row g-2 mt-1">
+          <div class="col-md-4"><select name="penalty_type" class="form-select"><option value="">افزودن مورد…</option>
+            {% for code, p in penalty_types.items %}<option value="{{ code }}">{{ p.0 }} ({{ p.1 }}{% if p.1 != p.2 %} تا {{ p.2 }}{% endif %})</option>{% endfor %}</select></div>
+          <div class="col-md-2"><input name="penalty_points" class="form-control" placeholder="کسر"></div>
+          <div class="col-md-6"><input name="penalty_evidence" class="form-control" placeholder="دلیل و شاهد (الزامی)"></div>
+        </div>{% endif %}
+      </div>
+      <label class="form-label">نتیجه رسیدگی به اعتراض</label><textarea name="objection_reply" class="form-control mb-2">{{ report.objection_reply }}</textarea>
+    </fieldset>
+    {% if can_review %}<div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-success" name="action" value="approve">تأیید نمره</button>
+      <button class="btn btn-outline-primary" name="action" value="save_review">ذخیره ارزیابی</button>
+      <input name="reopen_reason" class="form-control w-auto" placeholder="دلیل بازگرداندن">
+      <button class="btn btn-outline-danger" name="action" value="reopen">بازگرداندن برای اصلاح</button>
+    </div>{% endif %}
+  </form>
+  {% endif %}
+
+  {% if can_object %}
+  <form method="post" class="mt-4">{% csrf_token %}
+    <label class="form-label fw-bold">توضیح یا اعتراض شما</label>
+    <textarea name="objection" class="form-control mb-2">{{ report.objection }}</textarea>
+    <button class="btn btn-outline-secondary" name="action" value="object">ثبت توضیح</button>
+  </form>
+  {% elif report.objection %}<div class="alert alert-warning mt-3">اعتراض کارمند: {{ report.objection }}</div>{% endif %}
+</div>
+{% endblock %}

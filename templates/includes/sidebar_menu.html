@@ -32,6 +32,9 @@
     </div>
   </details>
   {% endif %}
+  {% if user|has_group:"Examiner,Reception" %}
+  <a href="{% url 'reception:exam-queue' %}"><i class="fas fa-stethoscope"></i>کارتابل معاینه</a>
+  {% endif %}
   {% if user|has_group:"Reception,Examiner" %}
   <details {% if ns == 'crm' %}open{% endif %}>
     <summary><i class="fas fa-users" aria-hidden="true"></i>ارتباط با مراجعین</summary>
@@ -80,6 +83,12 @@
   <details>
     <summary><i class="fas fa-clinic-medical" aria-hidden="true"></i>مدیریت کلینیک</summary>
     <div class="sub">
+      {% if user|has_group:"Manager,Owner" %}
+      <a href="{% url 'personnel:list' %}"><i class="fas fa-clipboard-check"></i>گزارش و عملکرد پرسنل</a>
+      {% endif %}
+      {% if user|has_group:"Manager" %}
+      <a href="{% url 'manager-dashboard' %}">داشبورد مدیر</a>
+      {% endif %}
       {% if user|has_group:"Reception,Examiner" %}
       <a href="{% url 'reception:cash-report' %}">گزارش صندوق</a>
       {% endif %}

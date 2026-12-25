@@ -52,7 +52,9 @@ INSTALLED_APPS = [
     'channels',
     'apps.calls',
     'apps.crm.apps.CrmConfig',
-    'apps.inventory'
+    'apps.inventory',
+    'auditlog',
+    'apps.personnel'
 ]
 
 MIDDLEWARE = [
@@ -61,6 +63,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'auditlog.middleware.AuditlogMiddleware',
     'apps.crm.middleware.CurrentUserMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -231,3 +234,20 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
 CRM_AUTO_FOLLOWUPS_ENABLED = False  # اگر True باشد، پس از ثبت نوبت، پیامک یادآوری خودکار ارسال می‌شود
+
+APPOINTMENT_CAPACITY = 2            # تعداد مراجع هم‌زمان
+APPOINTMENT_DURATION_MINUTES = 20   # وقتی ساعت پایان ثبت نشده
+
+BACKUP_DIR = '/home/kohanfoo/kohan_backups'   # بیرون از پوشه‌ی عمومی سایت
+# اجرا دستی بکاپ
+# python manage.py backup --media
+# pg_restore --list /home/kohanfoo/kohan_backups/db-*.dump | head
+
+# دستورات کورن سرور برای بکاپ
+# 0 2 * * * cd PROJECT && PYTHON manage.py backup >> /home/kohanfoo/cron.log 2>&1
+# 0 4 * * 5 cd PROJECT && PYTHON manage.py backup --media >> /home/kohanfoo/cron.log 2>&1
+
+# بازیابی بکاپ
+# pg_restore --no-owner -h 127.0.0.1 -U USER -d TEST_DB FILE.dump
+
+PERSONNEL_BASE_BONUS = 0000000

@@ -19,16 +19,18 @@ def custom_login(request):
             login(request, user)
 
             # مدیر (superuser) هم مجاز است
-            if user_in_groups(user, 'Reception', 'Workshop', 'Examiner', 'Warehouse'):
+            if user_in_groups(user, 'Reception', 'Workshop', 'Examiner', 'Warehouse', 'Manager'):
                 messages.success(
                     request, f'خوش آمدید {user.get_full_name() or user.username}')
                 return redirect('main-dashboard')
 
             logout(request)
             messages.error(request, 'نقش کاربری برای شما تعریف نشده است')
-
         else:
             messages.error(request, 'نام کاربری یا رمز عبور اشتباه است')
+            
+        if user.is_superuser or user.groups.filter(name__in=['Manager', 'Owner']).exists():
+            return redirect('personnel:list')
 
     return render(request, 'users/login.html')
 

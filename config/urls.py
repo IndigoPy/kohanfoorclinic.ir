@@ -30,7 +30,8 @@ urlpatterns = [
     path('workshop/', include('apps.workshop.urls')),
     path('calls/', include('apps.calls.urls')),
     path('crm/', include('apps.crm.urls')),
-    path('inventory/', include('apps.inventory.urls'))
+    path('inventory/', include('apps.inventory.urls')),
+    path('personnel/', include('apps.personnel.urls')),
 ]   
 
 handler403 = custom_403_view
