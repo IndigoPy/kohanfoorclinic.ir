@@ -83,7 +83,15 @@
   <details>
     <summary><i class="fas fa-clinic-medical" aria-hidden="true"></i>مدیریت کلینیک</summary>
     <div class="sub">
-      {% if user|has_group:"Manager,Owner" %}
+      {% if user|has_group:"Manager,Owner,Reception,Workshop,WorkshopLead,Content,Examiner" %}
+      <a href="{% url 'personnel:requests' %}">درخواست‌های پرسنل</a>
+      {% endif %}
+      {% if user|has_group:"Manager,Owner,Reception,Workshop,WorkshopLead,Content" %}
+      <a href="{% url 'personnel:record' %}">پرونده و فیش حقوقی</a>
+      <a href="{% url 'personnel:attendance' %}">ورود و خروج</a>
+      <a href="{% url 'personnel:dashboard' %}">داشبورد پرسنل</a>
+      <a href="{% url 'personnel:tasks' %}">کارتابل وظایف</a>
+      <a href="{% url 'personnel:calendar' %}">تقویم شیفت‌ها</a>
       <a href="{% url 'personnel:list' %}"><i class="fas fa-clipboard-check"></i>گزارش و عملکرد پرسنل</a>
       {% endif %}
       {% if user|has_group:"Manager" %}

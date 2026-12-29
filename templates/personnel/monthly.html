@@ -1,19 +1,24 @@
-{% extends 'base.html' %}
+{% extends 'personnel/shell.html' %}
 {% block title %}امتیاز ماهانه{% endblock %}
-{% block content %}
+{% block panel %}
+<p class="text-muted">میانگین پاداش فقط برای پذیرش و سرپرست کارگاه محاسبه می‌شود. نمرات تخصصی محتوا و پیشنهادی اعضای کارگاه در سوابق روزانه قابل مشاهده‌اند.</p>
 <h4 class="fw-bold">امتیاز ماهانه — {{ year }}/{{ month }}</h4>
 <form method="get" class="d-flex gap-2 mb-3">
   <input name="year" class="form-control w-auto" value="{{ year }}">
   <select name="month" class="form-select w-auto">{% for m in months %}<option {% if m == month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
   <button class="btn btn-primary">نمایش</button>
+  <a class="btn btn-outline-success" href="{% url 'personnel:export' year month %}">خروجی اکسل (CSV)</a>
 </form>
 {% for r in rows %}
 <div class="card card-body mb-3">
   <h5>{{ r.user.get_full_name|default:r.user.username }}</h5>
+  <a href="{% url 'personnel:calendar' %}?user={{ r.user.pk }}&year={{ year }}&month={{ month }}">تقویم و جزئیات ساعت‌ها</a>
+  {% include 'personnel/_hours.html' with hours=r.hours %}
+  {% for label,mean in r.averages.items %}<p>میانگین عملکرد {{ label }} • {{ mean }} از ۱۰۰</p>{% endfor %}
   {% if r.approval %}
     <p>تأییدشده: <strong>{{ r.approval.score }}</strong> | پاداش: {{ r.approval.bonus_percent }}٪{% if r.approval.bonus_amount is not None %} = {{ r.approval.bonus_amount|floatformat:0 }} تومان{% endif %}</p>
   {% else %}
-    <p>{% if r.score is not None %}میانگین: <strong>{{ r.score }}</strong> ({{ r.level }}) | پاداش هدف: {{ r.percent }}٪{% else %}هنوز روز معتبری وجود ندارد.{% endif %}
+    <p>{% if r.score is not None %}میانگین: <strong>{{ r.score }}</strong> ({{ r.level }}) | پاداش هدف: {{ r.percent }}٪{% else %}روز مشمول محاسبه پاداش وجود ندارد.{% endif %}
       | روز معتبر: {{ r.valid_days }} | بررسی‌نشده: {{ r.pending }}</p>
   {% endif %}
   <div class="d-flex flex-wrap gap-2 mb-2">{% for d in r.days %}
@@ -24,5 +29,5 @@
     <button class="btn btn-success" onclick="return confirm('بعد از تأیید، گزارش‌های این ماه قفل می‌شوند.')">تأیید نهایی ماه</button></form>
   {% endif %}
 </div>
-{% empty %}<div class="alert alert-info">کاربری در گروه Reception نیست.</div>{% endfor %}
+{% empty %}<div class="alert alert-info">پرسنلی برای نمایش وجود ندارد.</div>{% endfor %}
 {% endblock %}

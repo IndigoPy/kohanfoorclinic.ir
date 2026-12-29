@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}امتیاز ماهانه{% endblock %}
+{% block content %}
+<h4 class="fw-bold">امتیاز ماهانه — {{ year }}/{{ month }}</h4>
+<form method="get" class="d-flex gap-2 mb-3">
+  <input name="year" class="form-control w-auto" value="{{ year }}">
+  <select name="month" class="form-select w-auto">{% for m in months %}<option {% if m == month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+  <button class="btn btn-primary">نمایش</button>
+  <a class="btn btn-outline-success" href="{% url 'personnel:export' year month %}">خروجی اکسل (CSV)</a>
+</form>
+{% for r in rows %}
+<div class="card card-body mb-3">
+  <h5>{{ r.user.get_full_name|default:r.user.username }}</h5>
+  {% if r.approval %}
+    <p>تأییدشده: <strong>{{ r.approval.score }}</strong> | پاداش: {{ r.approval.bonus_percent }}٪{% if r.approval.bonus_amount is not None %} = {{ r.approval.bonus_amount|floatformat:0 }} تومان{% endif %}</p>
+  {% else %}
+    <p>{% if r.score is not None %}میانگین: <strong>{{ r.score }}</strong> ({{ r.level }}) | پاداش هدف: {{ r.percent }}٪{% else %}هنوز روز معتبری وجود ندارد.{% endif %}
+      | روز معتبر: {{ r.valid_days }} | بررسی‌نشده: {{ r.pending }}</p>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2 mb-2">{% for d in r.days %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'personnel:detail' d.pk %}">{{ d.jdate }}: {% if d.final_score is not None %}{{ d.final_score }}{% else %}{{ d.get_status_display }}{% endif %}</a>
+  {% endfor %}</div>
+  {% if is_owner and not r.approval and r.ended and r.score is not None and not r.pending %}
+  <form method="post" action="{% url 'personnel:approve-month' r.user.id year month %}">{% csrf_token %}
+    <button class="btn btn-success" onclick="return confirm('بعد از تأیید، گزارش‌های این ماه قفل می‌شوند.')">تأیید نهایی ماه</button></form>
+  {% endif %}
+</div>
+{% empty %}<div class="alert alert-info">کاربری در گروه Reception نیست.</div>{% endfor %}
+{% endblock %}

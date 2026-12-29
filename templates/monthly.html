@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}داشبورد عملکرد{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <h4 class="fw-bold mb-0">عملکرد پذیرش در {{ days }} روز اخیر</h4>
+  <div><a class="btn btn-sm btn-outline-secondary" href="?days=30">۳۰ روز</a>
+    <a class="btn btn-sm btn-outline-secondary" href="?days=90">۹۰ روز</a>
+    <a class="btn btn-sm btn-primary" href="{% url 'personnel:list' %}">گزارش‌ها</a></div>
+</div>
+<div class="card card-body mb-3">
+  <div class="d-flex flex-wrap align-items-baseline gap-3">
+    <span class="display-5 fw-bold">{{ avg|default_if_none:"—" }}</span><span>{{ level|default_if_none:"هنوز نمره تأییدشده‌ای نیست" }}</span>
+    <span class="text-muted">{{ approved }} روز تأییدشده، {{ pending }} در انتظار بررسی، {{ objections }} اعتراض باز، {{ missing_count }} روز بدون گزارش</span>
+  </div>
+  <div class="d-flex align-items-end gap-1 mt-3" style="height:140px" dir="ltr">
+    {% for d, score, pk in trend %}<a href="{% url 'personnel:detail' pk %}" title="{{ d }}: {{ score }}" aria-label="{{ d }}: {{ score }}"
+      class="flex-fill rounded-top {% if score >= 80 %}bg-success{% elif score >= 60 %}bg-warning{% else %}bg-danger{% endif %}"
+      style="height:{{ score|stringformat:'d' }}%;max-width:28px"></a>{% endfor %}
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card card-body h-100"><h6 class="fw-bold">محورها، از ضعیف‌ترین</h6>
+    {% for title, pct in axes %}<div class="small d-flex justify-content-between"><span>{{ title }}</span><span>{{ pct }}٪</span></div>
+      <div class="progress mb-2"><div class="progress-bar" style="width:{{ pct }}%"></div></div>
+    {% empty %}<p class="text-muted">بعد از اولین تأیید نمایش داده می‌شود.</p>{% endfor %}</div></div>
+  <div class="col-lg-6"><div class="card card-body mb-3"><h6 class="fw-bold">جمع فعالیت‌ها</h6><div class="row">
+      {% for label, n in totals.items %}<div class="col-4 mb-2"><div class="fs-4 fw-bold">{{ n }}</div><div class="small text-muted">{{ label }}</div></div>{% endfor %}</div></div>
+    <div class="card card-body"><h6 class="fw-bold">موارد نیازمند رسیدگی</h6>
+      {% for d, names, note, pk in issues %}<a class="d-block mb-1" href="{% url 'personnel:detail' pk %}">{{ d }}: {{ names }}{% if note %} ({{ note|truncatechars:60 }}){% endif %}</a>
+      {% empty %}<p class="text-muted mb-0">موردی ثبت نشده است.</p>{% endfor %}</div></div>
+</div>
+{% if missing %}<div class="alert alert-warning mt-3"><strong>روزهای بدون گزارش:</strong>
+  {% for u, d in missing %}<span class="badge bg-light text-dark">{{ u.get_full_name|default:u.username }} {{ d }}</span> {% endfor %}</div>{% endif %}
+{% endblock %}

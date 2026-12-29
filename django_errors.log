@@ -2341,3 +2341,90 @@ Traceback (most recent call last):
     return super().execute(query, params)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 django.db.utils.OperationalError: no such table: crm_patientevent
+ERROR 2026-12-30 02:20:12,913 log Internal Server Error: /personnel/requests/
+Traceback (most recent call last):
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\sqlite3\base.py", line 360, in execute
+    return super().execute(query, params)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+sqlite3.OperationalError: no such column: reception_notification.category
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "D:\myFiles\kohanfootclinic_app_server\apps\core\decorators.py", line 21, in wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Indigo\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\contextlib.py", line 85, in inner
+    return func(*args, **kwds)
+  File "D:\myFiles\kohanfootclinic_app_server\apps\personnel\views.py", line 470, in staff_requests
+    return render(request, 'personnel/requests.html', dict(page=page, manager=manager,
+        types=StaffRequest.TYPES, today=to_persian_date_str(timezone.localdate())))
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\shortcuts.py", line 25, in render
+    content = loader.render_to_string(template_name, context, request, using=using)
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\template\loader.py", line 62, in render_to_string
+    return template.render(context, request)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\template\backends\django.py", line 107, in render
+    return self.template.render(context)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\template\base.py", line 170, in render
+    with context.bind_template(self):
+         ~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\Indigo\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\template\context.py", line 259, in bind_template
+    context = processor(self.request)
+  File "D:\myFiles\kohanfootclinic_app_server\apps\core\context_processors.py", line 11, in notifications
+    counts = unread_counts(user.id)
+  File "D:\myFiles\kohanfootclinic_app_server\apps\core\notifications.py", line 122, in unread_counts
+    for r in rows:
+             ^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\models\query.py", line 386, in __iter__
+    self._fetch_all()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\models\query.py", line 1954, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\models\query.py", line 218, in __iter__
+    for row in compiler.results_iter(
+               ~~~~~~~~~~~~~~~~~~~~~^
+        chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ):
+    ^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\models\sql\compiler.py", line 1572, in results_iter
+    results = self.execute_sql(
+        MULTI, chunked_fetch=chunked_fetch, chunk_size=chunk_size
+    )
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\models\sql\compiler.py", line 1623, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\Indigo\AppData\Local\uv\cache\archive-v0\1v1Pu4hJ5zYIdlLm\Lib\site-packages\django\db\backends\sqlite3\base.py", line 360, in execute
+    return super().execute(query, params)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+django.db.utils.OperationalError: no such column: reception_notification.category

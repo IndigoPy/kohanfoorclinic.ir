@@ -1,0 +1,62 @@
+{% extends 'personnel/shell.html' %}
+{% block title %}درخواست‌های پرسنل{% endblock %}
+{% block panel %}
+<div class="mx-auto" style="max-width:950px">
+<h4 class="fw-bold mb-3">درخواست‌های پرسنل</h4>
+<form method="post" class="card card-body mb-4">{% csrf_token %}
+<div class="row g-3">
+<label class="col-md-4">نوع درخواست<select name="kind" class="form-select" id="request-kind">
+{% for code,label in types %}<option value="{{ code }}" {% if selected == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+</select></label>
+<label class="col-md-4">تاریخ شمسی<input name="date" class="form-control" dir="ltr" value="{{ request.POST.date|default:today }}" required></label>
+<label class="col-md-4" id="estimate-label"><span>مدت تخمینی (دقیقه)</span><input name="estimate" class="form-control" inputmode="numeric" value="{{ request.POST.estimate }}"></label>
+<div id="leave-times" class="col-12" hidden>
+<label>شروع مرخصی<input type="time" class="form-control" name="start"></label>
+<label>پایان مرخصی<input type="time" class="form-control" name="end"></label>
+<small>بازه را داخل شیفت همان روز انتخاب کنید.</small></div>
+<label class="col-12">علت، شرح کار و خروجی مورد انتظار یا مشخصات و تعداد کالا<textarea name="description" class="form-control" required maxlength="2000">{{ request.POST.description }}</textarea></label>
+</div>
+<p class="text-muted small mt-2">زمان مازاد روزانه به‌تنهایی مبنای پرداخت نیست. برای اضافه‌کاری، یک تاریخ از ماه مورد نظر وارد کنید. ساعت‌ها از تقویم و گزارش‌ها محاسبه می‌شوند.</p>
+<button class="btn btn-primary align-self-start" name="action" value="create">ارسال درخواست</button>
+</form>
+<h5>سوابق درخواست‌ها</h5>
+{% for item in page %}
+<article class="card card-body mb-3">
+<div class="d-flex flex-wrap justify-content-between"><strong>{{ item.get_kind_display }} • {{ item.user.get_full_name|default:item.user.username }}</strong>
+<span>{{ item.jdate }} • {{ item.get_status_display }}</span></div>
+{% if item.kind == 'hourly' %}<div>از {{ item.start|time:'H:i' }} تا {{ item.end|time:'H:i' }}</div>{% endif %}
+{% if item.estimate %}<div>{{ item.estimate }} {% if item.kind == 'purchase' %}تومان{% else %}دقیقه پیشنهادی{% endif %}</div>{% endif %}
+<p class="text-break">{{ item.description|linebreaksbr }}</p>
+{% if item.reviewer %}<div>بررسی‌کننده {{ item.reviewer }} • {{ item.response }}</div>{% endif %}
+{% if item.hours %}{% include 'personnel/_hours.html' with hours=item.hours %}<div>{{ item.result }}</div>
+{% elif item.result %}<div>زمان واقعی {{ item.start|time:'H:i' }} تا {{ item.end|time:'H:i' }} • {{ item.result }}</div>{% endif %}
+{% if manager and item.user_id != request.user.pk and item.status == 'pending' %}
+<form method="post" class="d-flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="id" value="{{ item.pk }}">
+<input class="form-control" name="response" placeholder="توضیح مدیر یا علت رد">
+<button class="btn btn-success" name="action" value="approved">تأیید</button><button class="btn btn-outline-danger" name="action" value="rejected">رد درخواست</button></form>
+{% elif item.user_id == request.user.pk and item.kind == 'extra' and item.status == 'approved' %}
+<form method="post" class="d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}<input type="hidden" name="id" value="{{ item.pk }}">
+<label>شروع واقعی<input class="form-control" type="time" name="start" required></label>
+<label>پایان واقعی<input class="form-control" type="time" name="end" required></label>
+<label>نتیجه کار<input class="form-control" name="result" required></label>
+<button class="btn btn-primary" name="action" value="complete">ثبت نتیجه</button></form>
+{% endif %}
+</article>
+{% empty %}<p>هنوز درخواستی ثبت نشده است.</p>{% endfor %}
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">جدیدتر</a>{% endif %}
+{% if page.has_next %}<a href="?page={{ page.next_page_number }}">قدیمی‌تر</a>{% endif %}
+</div>
+<script>
+const kindSelect = document.getElementById('request-kind');
+function showEstimate() {
+  const times = document.getElementById('leave-times');
+  times.hidden = kindSelect.value !== 'hourly';
+  times.querySelectorAll('input').forEach(input => input.required = !times.hidden);
+  const label = document.getElementById('estimate-label');
+  label.hidden = !['purchase','extra'].includes(kindSelect.value);
+  label.querySelector('span').textContent = kindSelect.value === 'purchase' ? 'مبلغ برآوردی (تومان)' : 'مدت تخمینی (دقیقه)';
+}
+kindSelect.addEventListener('change', showEstimate);
+showEstimate();
+</script>
+{% endblock %}

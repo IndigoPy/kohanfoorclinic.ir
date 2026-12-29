@@ -1,15 +1,18 @@
-{% extends 'base.html' %}
+{% extends 'personnel/shell.html' %}
 {% block title %}گزارش روزانه {{ jdate }}{% endblock %}
-{% block content %}
+{% block panel %}
 <form method="post" class="mx-auto" style="max-width:1000px">{% csrf_token %}
-  <h4 class="fw-bold">گزارش روزانه عملکرد پذیرش — {{ jdate }}</h4>
-  <p class="text-muted small">اعداد سیستمی از پیش پر شده‌اند. اگر عددی را تغییر دهید، مدیر هر دو مقدار را می‌بیند.</p>
+  <h4 class="fw-bold">گزارش روزانه عملکرد {{ role_label }} — {{ jdate }}</h4>
+  {% if report.role == 'Reception' %}<p>تماس‌ها، مراجعات، معاینات، نظرسنجی و وضعیت جاری سفارش‌ها آمار مشترک کلینیک هستند.</p>{% endif %}
+  {% if report.role != 'Content' %}<p class="text-muted small">اعداد سیستمی از پیش پر شده‌اند. اگر عددی را تغییر دهید، مدیر هر دو مقدار را می‌بیند.</p>{% endif %}
   <div class="card card-body mb-3"><div class="row g-2">
     <div class="col-md-4"><label class="form-label">وضعیت روز</label><select name="day_type" class="form-select">
       {% for k, l in day_types %}<option value="{{ k }}" {% if k == report.day_type %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-4"><label class="form-label">شروع کار</label><input type="time" name="start_time" class="form-control" value="{{ report.start_time|time:'H:i' }}"></div>
     <div class="col-6 col-md-4"><label class="form-label">پایان کار</label><input type="time" name="end_time" class="form-control" value="{{ report.end_time|time:'H:i' }}"></div>
-  </div><div class="small mt-2">هدف امروز: {{ report.fu_target }} فالوآپ و {{ report.revive_target }} احیا</div></div>
+  </div>{% if report.role == 'Reception' %}<div class="small mt-2">هدف امروز: {{ report.fu_target }} فالوآپ و {{ report.revive_target }} احیا</div>{% endif %}</div>
+  <p class="small text-muted">زمان پیشنهادی را با شروع و پایان واقعی کار تطبیق دهید.</p>
+  {% include 'personnel/_results.html' %}
   {% for title, fields in sections %}
   <div class="card card-body mb-3"><h6 class="fw-bold text-primary">{{ title }}</h6><div class="row g-2">
     {% for key, label, kind, value, system in fields %}

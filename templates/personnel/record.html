@@ -1,0 +1,74 @@
+{% extends 'personnel/shell.html' %}
+{% load humanize %}
+{% block title %}پرونده و فیش حقوقی{% endblock %}
+{% block panel %}
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-4">
+{% if manager %}<label>همکار<select class="form-select" name="user">{% for u in staff %}<option value="{{ u.pk }}" {% if u == person %}selected{% endif %}>{{ u.get_full_name|default:u.username }} • {{ u.username }}</option>{% endfor %}</select></label>{% endif %}
+<label>سال شمسی<input class="form-control" size="5" name="year" value="{{ year }}"></label>
+<label>ماه<select class="form-select" name="month">{% for m in months %}<option {% if month == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<button class="btn btn-primary">نمایش پرونده</button></form>
+<section class="card card-body mb-3">
+<div class="d-flex flex-wrap justify-content-between gap-2"><h4>{{ person.get_full_name|default:person.username }}</h4><span>کد پرسنلی {{ profile.code|default:"—" }}</span></div>
+{% if profile %}<p>{{ profile.job }} • {{ profile.contract }} • شروع همکاری {{ hired }} • {{ profile.phone }}</p>{% else %}<p>اطلاعات استخدام هنوز تکمیل نشده است.</p>{% endif %}
+{% if manager %}<details {% if not profile %}open{% endif %}><summary>ویرایش اطلاعات استخدام</summary>
+<form method="post">{% csrf_token %}<div class="hr-fields">
+<label>کد پرسنلی<input class="form-control" name="code" maxlength="32" required value="{{ profile.code }}"></label>
+<label>عنوان شغلی<input class="form-control" name="job" maxlength="100" required value="{{ profile.job }}"></label>
+<label>شروع همکاری (شمسی)<input class="form-control" name="hired" required placeholder="1405/01/01" value="{{ hired }}"></label>
+<label>نوع قرارداد<input class="form-control" name="contract" value="{{ profile.contract }}"></label>
+<label>تلفن<input class="form-control" type="tel" name="phone" value="{{ profile.phone }}"></label></div>
+<button class="btn btn-primary mt-3" name="action" value="profile">ذخیره پرونده</button></form></details>{% endif %}
+</section>
+<section class="card card-body mb-3">
+<h5>مرخصی سال {{ year }} <small class="text-muted">• ساعت و دقیقه</small></h5>
+<div class="hr-metrics">
+<div>سهمیه سال<strong>{{ leave.allowance|default:"—" }}</strong></div>
+<div>تأییدشده<strong>{{ leave.used }}</strong></div>
+<div>در انتظار بررسی<strong>{{ leave.pending }}</strong></div>
+<div>{% if leave.over %}مازاد بر سهمیه{% else %}مانده{% endif %}<strong {% if leave.over %}class="text-danger"{% endif %}>{{ leave.remaining|default:"—" }}</strong></div>
+</div>
+{% if leave.unknown %}<p class="text-danger">{{ leave.unknown }} مرخصی بدون شیفت معتبر است. جمع ساعت‌ها ناقص است.</p>{% endif %}
+<p class="text-muted small">هر روز مرخصی به اندازه شیفت همان روز محاسبه می‌شود. فقط درخواست‌های تأییدشده از سهمیه کم می‌شوند.</p>
+{% if policy %}<p>مهلت مجاز ورود {{ policy.late_grace }} دقیقه • خروج زودتر {{ policy.early_grace }} دقیقه</p>{% else %}<p>سهمیه و مهلت مجاز هنوز تعیین نشده‌اند. اختلاف زمان بدون ارفاق نمایش داده می‌شود.</p>{% endif %}
+{% if manager %}<details {% if not policy %}open{% endif %}><summary>تنظیم قواعد سال {{ year }}</summary>
+<form method="post">{% csrf_token %}<div class="hr-fields">
+<label>سهمیه (ساعت)<input class="form-control" name="quota" value="{{ quota }}" required></label>
+<label>دقیقه تکمیلی (۰ تا ۵۹)<input class="form-control" name="minutes" value="{{ minutes }}" required></label>
+<label>ارفاق ورود (دقیقه)<input class="form-control" name="late" value="{{ policy.late_grace|default:'0' }}" required></label>
+<label>ارفاق خروج (دقیقه)<input class="form-control" name="early" value="{{ policy.early_grace|default:'0' }}" required></label></div>
+<button class="btn btn-primary mt-3" name="action" value="policy">ذخیره قواعد سال</button></form></details>{% endif %}
+</section>
+<section class="card card-body mb-3">
+<h5>کارکرد {{ year }}/{{ month }}</h5>{% include 'personnel/_hours.html' %}
+<p class="text-muted small mb-0">تأخیر و تعجیل فقط برای ترددهای بسته و پس از حذف مرخصی و ارفاق روزانه نمایش داده می‌شوند. کسر خودکار از حقوق اعمال نمی‌شود.</p>
+</section>
+{% if owner and not pay.approved_at %}
+<section class="card card-body mb-3"><h5>تنظیم حقوق ماه {{ month }} • تومان</h5>
+<form method="post">{% csrf_token %}<div class="hr-fields">
+<label>حقوق ثابت این ماه<input class="form-control" name="salary" inputmode="numeric" required value="{% if pay %}{{ pay.salary }}{% endif %}"></label>
+<label>نرخ یک ساعت اضافه‌کاری<input class="form-control" name="overtime_rate" inputmode="numeric" required value="{% if pay %}{{ pay.overtime_rate }}{% endif %}"></label>
+<label>پاداش هدف<input class="form-control" name="bonus_base" inputmode="numeric" required value="{% if pay %}{{ pay.bonus_base }}{% elif approval %}{{ approval.base_bonus|default_if_none:'0' }}{% else %}0{% endif %}"></label>
+<label>سایر مزایا<input class="form-control" name="additions" inputmode="numeric" required value="{{ pay.additions|default:'0' }}"></label>
+<label>مجموع کسورات<input class="form-control" name="deductions" inputmode="numeric" required value="{{ pay.deductions|default:'0' }}"></label>
+</div><label class="d-block mt-2">شرح مزایا و کسورات<input class="form-control" name="note" value="{{ pay.note }}" maxlength="500"></label>
+<button class="btn btn-primary mt-3" name="action" value="save">ذخیره و محاسبه پیش‌نویس</button></form></section>
+{% endif %}
+{% if slip %}
+<section class="card card-body mb-4">
+<h5>فیش {{ year }}/{{ month }} • {% if pay.approved_at %}تأییدشده توسط {{ pay.approved_by }}{% else %}پیش‌نویس{% endif %}</h5>
+<p>کارکرد {{ slip.worked }} • موظفی {{ slip.required }} • اضافه‌کاری {{ slip.overtime|default:"—" }} • نرخ ساعتی {{ pay.overtime_rate|intcomma }} تومان</p>
+<div class="hr-metrics">
+<div>حقوق ثابت<strong>{{ pay.salary|intcomma }}</strong></div>
+<div>اضافه‌کاری<strong>{{ slip.extra|intcomma }}</strong></div>
+<div>پاداش {{ slip.percent }}٪ از {{ pay.bonus_base|intcomma }}<strong>{{ slip.bonus|intcomma }}</strong></div>
+<div>مزایا<strong>{{ pay.additions|intcomma }}</strong></div>
+<div>کسورات<strong>{{ pay.deductions|intcomma }}</strong></div>
+<div>جمع (تومان)<strong>{{ slip.total|intcomma }}</strong></div>
+</div><p>{{ pay.note }}</p>
+{% for reason in slip.reasons %}<div class="text-danger">{{ reason }}</div>{% endfor %}
+{% if pay.approved_at %}<button class="btn btn-outline-secondary no-print align-self-start" onclick="window.print()">چاپ</button>
+{% elif not profile or not policy %}<p>برای تأیید فیش ابتدا پرونده و قواعد سال را کامل کنید.</p>
+{% elif owner and not slip.reasons %}<form method="post">{% csrf_token %}<button class="btn btn-success" name="action" value="final" onclick="return confirm('فیش ذخیره‌شده نهایی و قفل شود؟')">تأیید و قفل فیش</button></form>{% endif %}
+</section>
+{% elif not owner and person == request.user %}<p>فیش نهایی این ماه هنوز صادر نشده است.</p>{% endif %}
+{% endblock %}

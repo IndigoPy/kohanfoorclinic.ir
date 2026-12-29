@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}گزارش‌های روزانه{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <h4 class="fw-bold mb-0">گزارش‌های روزانه پذیرش</h4>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'personnel:dashboard' %}">داشبورد</a>
+    <a class="btn btn-outline-secondary" href="{% url 'personnel:monthly' %}">امتیاز ماهانه</a>
+    {% if is_staff_member %}
+    <form method="get" action="{% url 'personnel:edit' %}" class="d-flex gap-2">
+      <input name="date" class="form-control" dir="ltr" placeholder="خالی = امروز (1405/10/04)">
+      <button class="btn btn-primary text-nowrap">ثبت گزارش</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<div class="card table-responsive"><table class="table align-middle mb-0">
+  <tr><th>تاریخ</th>{% if manager %}<th>کارمند</th>{% endif %}<th>وضعیت</th><th>نمره</th><th></th></tr>
+  {% for r in reports %}
+  <tr><td>{{ r.jdate }}</td>{% if manager %}<td>{{ r.user.get_full_name|default:r.user.username }}</td>{% endif %}
+    <td>{{ r.get_status_display }}{% if r.objection and not r.objection_reply %} <span class="badge bg-warning text-dark">اعتراض</span>{% endif %}</td>
+    <td>{{ r.final_score|default_if_none:"—" }}</td>
+    <td><a href="{% url 'personnel:detail' r.pk %}">مشاهده</a></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">هنوز گزارشی ثبت نشده است.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<div class="d-flex flex-wrap gap-3 my-2">
+  <span>موظفی <b dir="ltr">{{ hours.required }}</b></span>
+  <span>مرخصی ساعتی <b dir="ltr">{{ hours.hourly }}</b></span>
+  <span>تأخیر <b dir="ltr">{{ hours.late }}</b></span>
+  <span>تعجیل <b dir="ltr">{{ hours.early }}</b></span>
+  <span>کارکرد <b dir="ltr">{{ hours.worked }}</b></span>
+  <span>اضافه‌کاری <b dir="ltr" class="text-success">{{ hours.overtime|default:"—" }}</b></span>
+  <span>مانده موظفی <b dir="ltr">{{ hours.deficit|default:"—" }}</b></span>
+  {% if hours.provisional %}<span class="badge bg-warning text-dark">موقت</span>{% endif %}
+</div>
+{% if hours.unplanned %}<div class="small text-danger">{{ hours.unplanned }} روز بدون برنامه • برای محاسبه اضافه‌کاری، روزهای تعطیل را هم مشخص کنید.</div>{% endif %}
+{% if hours.missing %}<div class="small text-danger">{{ hours.missing }} روز با تردد باز یا ساعت کار نامشخص</div>{% endif %}
+{% if hours.pending_leave %}<div class="small text-muted">درخواست مرخصی در انتظار بررسی است.</div>{% endif %}
+{% if hours.pending_extra %}<div class="small text-muted">درخواست زمان مازاد باز است.</div>{% endif %}

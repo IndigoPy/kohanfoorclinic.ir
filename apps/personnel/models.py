@@ -10,6 +10,7 @@ class DailyReport(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='daily_reports')
     date = models.DateField(db_index=True)
+    role = models.CharField(max_length=24, default='Reception')
     day_type = models.CharField('وضعیت روز', max_length=10, choices=DAY_TYPES, default='normal')
     start_time = models.TimeField('شروع کار', null=True, blank=True)
     end_time = models.TimeField('پایان کار', null=True, blank=True)
@@ -62,3 +63,117 @@ class MonthlyApproval(models.Model):
     @property
     def bonus_amount(self):
         return None if self.base_bonus is None else self.base_bonus * self.bonus_percent / 100
+
+class StaffRequest(models.Model):
+    TYPES = [('extra', 'زمان مازاد روزانه'), ('overtime', 'بررسی اضافه‌کاری ماهانه'),
+             ('purchase', 'خرید'), ('leave', 'مرخصی روزانه'), ('hourly', 'مرخصی ساعتی'), ('other', 'سایر درخواست‌ها')]
+    STATES = [('pending', 'در انتظار بررسی'), ('approved', 'تأیید شده'),
+              ('rejected', 'رد شده'), ('completed', 'نتیجه ثبت شد')]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=12, choices=TYPES)
+    date = models.DateField()
+    description = models.TextField()
+    estimate = models.PositiveBigIntegerField(null=True)
+    status = models.CharField(max_length=12, choices=STATES, default='pending')
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name='+')
+    response = models.TextField(blank=True)
+    start = models.TimeField(null=True)
+    end = models.TimeField(null=True)
+    result = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True)
+
+
+class Shift(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    date = models.DateField()
+    start = models.TimeField(null=True)
+    end = models.TimeField(null=True)
+    planner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'date'], name='personnel_shift_day'),
+            models.CheckConstraint(
+                condition=(models.Q(start__isnull=True, end__isnull=True) |
+                           models.Q(start__isnull=False, end__isnull=False, end__gt=models.F('start'))),
+                name='personnel_shift_range'),
+        ]
+
+
+class Assignment(models.Model):
+    STATES = [('open', 'واگذار شده'), ('doing', 'در حال انجام'),
+              ('review', 'منتظر بررسی'), ('done', 'تأیید شده'), ('cancelled', 'لغو شده')]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    title = models.CharField(max_length=180)
+    instructions = models.TextField(blank=True)
+    due = models.DateField()
+    urgent = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=STATES, default='open')
+    result = models.TextField(blank=True)
+    feedback = models.TextField(blank=True)
+    submitted = models.DateField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['due', '-urgent', '-pk']
+
+class Attendance(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    date = models.DateField(db_index=True)
+    start = models.TimeField()
+    end = models.TimeField(null=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                  null=True, related_name='+')
+    reason = models.CharField(max_length=400, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ['-date', '-start']
+        constraints = [
+            models.UniqueConstraint(fields=['user'], condition=models.Q(end__isnull=True),
+                                    name='personnel_one_open_attendance'),
+            models.CheckConstraint(condition=models.Q(end__isnull=True) | models.Q(end__gt=models.F('start')),
+                                   name='personnel_attendance_times'),
+        ]
+
+class EmployeeProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    code = models.CharField(max_length=32, unique=True)
+    job = models.CharField(max_length=100)
+    phone = models.CharField(max_length=24, blank=True)
+    hired = models.DateField()
+    contract = models.CharField(max_length=100, blank=True)
+
+
+class AnnualPolicy(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    year = models.PositiveSmallIntegerField()
+    allowance = models.PositiveIntegerField()  # minutes
+    late_grace = models.PositiveSmallIntegerField(default=0)
+    early_grace = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'year'], name='personnel_year_policy')]
+
+
+class Payroll(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField()
+    salary = models.PositiveBigIntegerField()
+    overtime_rate = models.PositiveBigIntegerField()
+    bonus_base = models.PositiveBigIntegerField()
+    additions = models.PositiveBigIntegerField(default=0)
+    deductions = models.PositiveBigIntegerField(default=0)
+    note = models.CharField(max_length=500, blank=True)
+    snapshot = models.JSONField(default=dict)
+    approved_at = models.DateTimeField(null=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    null=True, related_name='+')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'year', 'month'], name='personnel_pay_month')]

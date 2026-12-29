@@ -1,10 +1,9 @@
-{% extends 'base.html' %}
+{% extends 'personnel/shell.html' %}
 {% block title %}گزارش‌های روزانه{% endblock %}
-{% block content %}
+{% block panel %}
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-  <h4 class="fw-bold mb-0">گزارش‌های روزانه پذیرش</h4>
+  <h4 class="fw-bold mb-0">گزارش‌های روزانه پرسنل</h4>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary" href="{% url 'personnel:monthly' %}">امتیاز ماهانه</a>
     {% if is_staff_member %}
     <form method="get" action="{% url 'personnel:edit' %}" class="d-flex gap-2">
       <input name="date" class="form-control" dir="ltr" placeholder="خالی = امروز (1405/10/04)">
