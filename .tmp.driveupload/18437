@@ -1,0 +1,54 @@
+GPTs edits and bug fixes
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch main
+# Your branch is up to date with 'origin/main'.
+#
+# Changes to be committed:
+#	modified:   apps/appointments/urls.py
+#	modified:   apps/appointments/views/api_views.py
+#	modified:   apps/appointments/views/calendar_views.py
+#	modified:   apps/personnel/admin.py
+#	new file:   apps/personnel/charges.py
+#	new file:   apps/personnel/management/commands/sync_routines.py
+#	new file:   apps/personnel/migrations/0006_payrollrule_charge.py
+#	new file:   apps/personnel/migrations/0007_assignment_routine_key_assignment_source_url_and_more.py
+#	modified:   apps/personnel/models.py
+#	modified:   apps/personnel/payroll.py
+#	modified:   apps/personnel/planning.py
+#	new file:   apps/personnel/routines.py
+#	modified:   apps/personnel/tests.py
+#	modified:   apps/reception/admin.py
+#	new file:   apps/reception/migrations/0022_orderitem_pricing_breakdown_pricechangelog.py
+#	new file:   apps/reception/migrations/0023_orderinvoice_pricing_snapshot.py
+#	modified:   apps/reception/models/orders.py
+#	modified:   apps/reception/models/services.py
+#	modified:   apps/reception/tests.py
+#	modified:   apps/reception/views/order_views.py
+#	modified:   apps/reception/views/patient_views.py
+#	modified:   apps/reception/views/print_views.py
+#	modified:   apps/workshop/services/measurement.py
+#	new file:   static/personnel.zip
+#	new file:   static/personnel/LICENSE
+#	new file:   static/personnel/files/vazirmatn-arabic-wght-normal.woff2
+#	new file:   static/personnel/files/vazirmatn-latin-wght-normal.woff2
+#	new file:   static/personnel/panel.css
+#	modified:   templates/base.html
+#	modified:   templates/personnel/_overview.html
+#	modified:   templates/personnel/dashboard.html
+#	modified:   templates/personnel/record.html
+#	modified:   templates/personnel/report_form.html
+#	modified:   templates/personnel/report_list.html
+#	modified:   templates/personnel/requests.html
+#	modified:   templates/personnel/shell.html
+#	modified:   templates/personnel/tasks.html
+#	modified:   templates/reception/create_order_from_exam.html
+#	modified:   templates/reception/partials/_order_invoice_print.html
+#	modified:   templates/reception/partials/invoices/_order_receipt_print.html
+#	modified:   templates/reception/partials/invoices/_order_services_invoice_print.html
+#	modified:   templates/reception/patient_detail.html
+#	new file:   tmp/report-desktop.png
+#	new file:   tmp/team1366.png
+#	new file:   tmp/team375.png
+#
