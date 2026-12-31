@@ -42,8 +42,8 @@
     {% endfor %}
 
     <div class="line"></div>
-    {% if order_discount %}<div class="row"><span>تخفیف سفارش</span><span class="price">{{ order_discount }}</span></div>{% endif %}
-    <div class="row total"><span>جمع کل (تومان)</span><span class="price">{{ order.formatted_total }}</span></div>
+    {% if snapshot_discount %}<div class="row"><span>تخفیف سفارش</span><span class="price">{{ snapshot_discount }}</span></div>{% endif %}
+    <div class="row total"><span>جمع کل (تومان)</span><span class="price">{{ snapshot_total }}</span></div>
 
     {% if settings.receipt_footer %}
     <div class="line"></div>

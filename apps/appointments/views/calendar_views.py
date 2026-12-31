@@ -4,6 +4,8 @@ from django.views import View
 from ..models.appointment import Appointment
 from django.views.generic import TemplateView
 from apps.core.mixins import StaffRequiredMixin, staff_view
+import datetime
+import jdatetime
 
 def get_patient_name(patient):
     if not patient:
@@ -19,6 +21,21 @@ def get_patient_name(patient):
 class CalendarApiView(StaffRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         appointments = Appointment.objects.all()
+        start_raw = (request.GET.get('start') or '').split('T')[0]
+        end_raw = (request.GET.get('end') or '').split('T')[0]
+        try:
+            if start_raw:
+                start = jdatetime.date.fromgregorian(
+                    date=datetime.date.fromisoformat(start_raw)
+                )
+                appointments = appointments.filter(date__gte=start)
+            if end_raw:
+                end = jdatetime.date.fromgregorian(
+                    date=datetime.date.fromisoformat(end_raw)
+                )
+                appointments = appointments.filter(date__lte=end)
+        except ValueError:
+            return JsonResponse({'error': 'بازه تاریخ تقویم معتبر نیست.'}, status=400)
         events = []
 
         for appointment in appointments:

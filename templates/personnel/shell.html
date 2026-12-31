@@ -1,49 +1,37 @@
 {% extends 'base.html' %}
-{% load exam_filters %}
-{% block extra_head %}
-<style>
-.hr{--ink:#15344a;--accent:#00675e;--line:#dce5eb;color:var(--ink);max-width:1480px;margin:auto;line-height:1.75;font-variant-numeric:tabular-nums}
-.hr-nav{display:flex;flex-wrap:wrap;gap:6px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:24px}
-.hr-nav a{color:var(--ink);padding:10px 14px;min-height:44px;font-weight:600;font-size:14px;border-radius:10px;display:flex;align-items:center;justify-content:center}
-.hr-nav a:hover,.hr-nav a:focus-visible{background:#e2f5f1;color:var(--accent)}
-.hr-nav a[aria-current]{background:var(--accent);color:white}
-.hr .card{border:1px solid var(--line);border-radius:16px;box-shadow:none;background:white;min-width:0}
-.hr .card-header,.hr .card-footer,.hr .table th{background:#eff5f8;color:#27465b;border-color:var(--line)}
-.hr .card-header{border-radius:16px 16px 0 0;padding:14px 18px}
-.hr .table>:not(caption)>*>*{padding:12px;border-color:var(--line)}
-.hr .table tr:hover td{background-color:#f1faf8}
-.hr :is(.form-control,.form-select,.btn){border-radius:10px;min-height:44px}
-.hr :is(.form-control,.form-select){border-color:#adbec9;max-width:100%}
-.hr .btn-primary{background:var(--accent);border-color:var(--accent);color:white}
-.hr .btn-primary:hover{background:#004e47}
-.hr :focus-visible{outline:3px solid #1979bb;outline-offset:3px}
-.hr .text-muted{color:#516677!important}
-.hr .hr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-block:16px}
-.hr .hr-metrics>div{background:#eef6f6;border-radius:12px;padding:14px;color:#34535c}
-.hr .hr-metrics strong{display:block;color:#005851;font-size:1.3rem;overflow-wrap:anywhere}
-.hr .hr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:14px}
-.hr h4,.hr h5{font-weight:700;line-height:1.6}
-.hr summary{cursor:pointer;min-height:44px;padding-block:8px}
-@media(max-width:700px){.hr-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.hr-nav a{padding:6px 2px;font-size:13px}.hr .card-body{padding:14px}.hr .hr-metrics{grid-template-columns:1fr 1fr}.hr .form-control{font-size:16px}.hr .d-flex{max-width:100%;flex-wrap:wrap}.hr .d-flex>label{max-width:100%}.hr .table-responsive{overflow-x:auto}.hr h4{font-size:19px}}
-@media(max-width:365px){.hr-nav{grid-template-columns:repeat(2,1fr)}}
-@media print{.hr-nav,.hr form,.hr .no-print,body aside,body nav,body header{display:none!important}.hr .card{break-inside:avoid}}
-</style>
-{% endblock %}
+{% load exam_filters static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'personnel/panel.css' %}">{% endblock %}
 {% block content %}
 <div class="hr" dir="rtl">
 {% if user|has_group:"Manager,Owner,Reception,Workshop,WorkshopLead,Content" %}
-<nav class="hr-nav" aria-label="پرسنل">
+<aside class="hr-side">
 {% with page=request.resolver_match.url_name %}
-<a href="{% url 'personnel:dashboard' %}" {% if page == 'dashboard' %}aria-current="page"{% endif %}>داشبورد</a>
-<a href="{% url 'personnel:attendance' %}" {% if page == 'attendance' %}aria-current="page"{% endif %}>تردد</a>
-<a href="{% url 'personnel:list' %}" {% if page == 'list' %}aria-current="page"{% endif %}>گزارش‌ها</a>
-<a href="{% url 'personnel:tasks' %}" {% if page == 'tasks' %}aria-current="page"{% endif %}>وظایف</a>
-<a href="{% url 'personnel:calendar' %}" {% if page == 'calendar' %}aria-current="page"{% endif %}>شیفت‌ها</a>
-<a href="{% url 'personnel:requests' %}" {% if page == 'requests' %}aria-current="page"{% endif %}>درخواست‌ها</a>
-<a href="{% url 'personnel:monthly' %}" {% if page == 'monthly' %}aria-current="page"{% endif %}>عملکرد ماه</a>
-<a href="{% url 'personnel:record' %}" {% if page == 'record' %}aria-current="page"{% endif %}>پرونده و فیش</a>
+<button type="button" class="hr-toggle" aria-controls="hr-menu" aria-expanded="false"><i class="fas fa-layer-group" aria-hidden="true"></i> بخش‌های پرسنل <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+<nav id="hr-menu" aria-label="پرسنل">
+<small>کارهای روزانه</small>
+<a href="{% url 'personnel:dashboard' %}" {% if page == 'dashboard' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-chart-pie"></i>داشبورد</a>
+
+<a href="{% url 'personnel:attendance' %}" {% if page == 'attendance' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-clock"></i>ورود و خروج</a>
+
+<a href="{% url 'personnel:list' %}" {% if page == 'list' or page == 'edit' or page == 'detail' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-clipboard-list"></i>گزارش روزانه</a>
+
+<a href="{% url 'personnel:tasks' %}" {% if page == 'tasks' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-tasks"></i>وظایف</a>
+
+<a href="{% url 'personnel:requests' %}" {% if page == 'requests' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-paper-plane"></i>درخواست‌ها</a>
+<small>برنامه و سوابق</small>
+<a href="{% url 'personnel:calendar' %}" {% if page == 'calendar' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-calendar-alt"></i>تقویم شیفت‌ها</a>
+
+<a href="{% url 'personnel:monthly' %}" {% if page == 'monthly' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-chart-line"></i>عملکرد ماهانه</a>
+
+<a href="{% url 'personnel:record' %}" {% if page == 'record' %}aria-current="page"{% endif %}><i aria-hidden="true" class="fas fa-address-card"></i>پرونده و فیش</a>
+</nav>
 {% endwith %}
-</nav>{% endif %}
-{% block panel %}{% endblock %}
+</aside>
+<script>
+const hrToggle=document.querySelector('.hr-toggle');
+hrToggle.addEventListener('click',()=>hrToggle.setAttribute('aria-expanded',hrToggle.getAttribute('aria-expanded')!=='true'));
+</script>
+{% endif %}
+<main class="hr-main">{% block panel %}{% endblock %}</main>
 </div>
 {% endblock %}

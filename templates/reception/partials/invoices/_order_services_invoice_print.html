@@ -42,15 +42,21 @@
           {% if has_discount %}<td>{{ r.discount|default:"—" }}</td>{% endif %}
           <td>{{ r.total }}</td>
         </tr>
+        {% if r.breakdown.extras or r.breakdown.designs %}
+        <tr><td></td><td class="name" colspan="5"><small>جزئیات قیمت
+          {% for extra in r.breakdown.extras %} | {{ extra.label }}: {{ extra.amount }}{% endfor %}
+          {% for design in r.breakdown.designs %} | طراحی: {{ design.price }}{% endfor %}
+        </small></td></tr>
+        {% endif %}
         {% endfor %}
       </tbody>
     </table>
 
     <div class="sums">
-      {% if order_discount %}<div><span>تخفیف سفارش</span><span>{{ order_discount }}</span></div>{% endif %}
-      <div><strong>مبلغ کل</strong><strong>{{ order.formatted_total }} تومان</strong></div>
-      <div><span>پرداخت‌شده</span><span>{{ order.formatted_total_paid }} تومان</span></div>
-      <div><span>باقی‌مانده</span><span>{{ order.formatted_remaining }} تومان</span></div>
+      {% if snapshot_discount %}<div><span>تخفیف سفارش</span><span>{{ snapshot_discount }}</span></div>{% endif %}
+      <div><strong>مبلغ کل</strong><strong>{{ snapshot_total }} تومان</strong></div>
+      <div><span>پرداخت‌شده</span><span>{{ snapshot_paid }} تومان</span></div>
+      <div><span>باقی‌مانده</span><span>{{ snapshot_remaining }} تومان</span></div>
     </div>
 
     <div class="signs"><span>امضای پذیرش</span><span>امضای بیمار</span></div>

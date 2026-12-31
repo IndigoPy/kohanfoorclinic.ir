@@ -3,7 +3,8 @@
 {% block panel %}
 <div class="mx-auto" style="max-width:950px">
 <h4 class="fw-bold mb-3">درخواست‌های پرسنل</h4>
-<form method="post" class="card card-body mb-4">{% csrf_token %}
+<details class="card fold mb-4" {% if selected or not manager %}open{% endif %}><summary>ثبت درخواست جدید</summary>
+<form method="post">{% csrf_token %}
 <div class="row g-3">
 <label class="col-md-4">نوع درخواست<select name="kind" class="form-select" id="request-kind">
 {% for code,label in types %}<option value="{{ code }}" {% if selected == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -16,9 +17,9 @@
 <small>بازه را داخل شیفت همان روز انتخاب کنید.</small></div>
 <label class="col-12">علت، شرح کار و خروجی مورد انتظار یا مشخصات و تعداد کالا<textarea name="description" class="form-control" required maxlength="2000">{{ request.POST.description }}</textarea></label>
 </div>
-<p class="text-muted small mt-2">زمان مازاد روزانه به‌تنهایی مبنای پرداخت نیست. برای اضافه‌کاری، یک تاریخ از ماه مورد نظر وارد کنید. ساعت‌ها از تقویم و گزارش‌ها محاسبه می‌شوند.</p>
+<p id="extra-help" class="text-muted small mt-2">زمان مازاد روزانه به‌تنهایی مبنای پرداخت نیست. برای اضافه‌کاری، یک تاریخ از ماه مورد نظر وارد کنید. ساعت‌ها از تقویم و گزارش‌ها محاسبه می‌شوند.</p>
 <button class="btn btn-primary align-self-start" name="action" value="create">ارسال درخواست</button>
-</form>
+</form></details>
 <h5>سوابق درخواست‌ها</h5>
 {% for item in page %}
 <article class="card card-body mb-3">
@@ -49,6 +50,7 @@
 <script>
 const kindSelect = document.getElementById('request-kind');
 function showEstimate() {
+  document.getElementById('extra-help').hidden=!['extra','overtime'].includes(kindSelect.value);
   const times = document.getElementById('leave-times');
   times.hidden = kindSelect.value !== 'hourly';
   times.querySelectorAll('input').forEach(input => input.required = !times.hidden);

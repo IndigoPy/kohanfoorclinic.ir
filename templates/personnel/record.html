@@ -2,6 +2,7 @@
 {% load humanize %}
 {% block title %}پرونده و فیش حقوقی{% endblock %}
 {% block panel %}
+<h4 class="mb-3">پرونده و فیش حقوقی</h4>
 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-4">
 {% if manager %}<label>همکار<select class="form-select" name="user">{% for u in staff %}<option value="{{ u.pk }}" {% if u == person %}selected{% endif %}>{{ u.get_full_name|default:u.username }} • {{ u.username }}</option>{% endfor %}</select></label>{% endif %}
 <label>سال شمسی<input class="form-control" size="5" name="year" value="{{ year }}"></label>
@@ -10,7 +11,7 @@
 <section class="card card-body mb-3">
 <div class="d-flex flex-wrap justify-content-between gap-2"><h4>{{ person.get_full_name|default:person.username }}</h4><span>کد پرسنلی {{ profile.code|default:"—" }}</span></div>
 {% if profile %}<p>{{ profile.job }} • {{ profile.contract }} • شروع همکاری {{ hired }} • {{ profile.phone }}</p>{% else %}<p>اطلاعات استخدام هنوز تکمیل نشده است.</p>{% endif %}
-{% if manager %}<details {% if not profile %}open{% endif %}><summary>ویرایش اطلاعات استخدام</summary>
+{% if manager %}<details><summary>ویرایش اطلاعات استخدام</summary>
 <form method="post">{% csrf_token %}<div class="hr-fields">
 <label>کد پرسنلی<input class="form-control" name="code" maxlength="32" required value="{{ profile.code }}"></label>
 <label>عنوان شغلی<input class="form-control" name="job" maxlength="100" required value="{{ profile.job }}"></label>
@@ -30,7 +31,7 @@
 {% if leave.unknown %}<p class="text-danger">{{ leave.unknown }} مرخصی بدون شیفت معتبر است. جمع ساعت‌ها ناقص است.</p>{% endif %}
 <p class="text-muted small">هر روز مرخصی به اندازه شیفت همان روز محاسبه می‌شود. فقط درخواست‌های تأییدشده از سهمیه کم می‌شوند.</p>
 {% if policy %}<p>مهلت مجاز ورود {{ policy.late_grace }} دقیقه • خروج زودتر {{ policy.early_grace }} دقیقه</p>{% else %}<p>سهمیه و مهلت مجاز هنوز تعیین نشده‌اند. اختلاف زمان بدون ارفاق نمایش داده می‌شود.</p>{% endif %}
-{% if manager %}<details {% if not policy %}open{% endif %}><summary>تنظیم قواعد سال {{ year }}</summary>
+{% if manager %}<details><summary>تنظیم قواعد سال {{ year }}</summary>
 <form method="post">{% csrf_token %}<div class="hr-fields">
 <label>سهمیه (ساعت)<input class="form-control" name="quota" value="{{ quota }}" required></label>
 <label>دقیقه تکمیلی (۰ تا ۵۹)<input class="form-control" name="minutes" value="{{ minutes }}" required></label>
@@ -43,13 +44,13 @@
 <p class="text-muted small mb-0">تأخیر و تعجیل فقط برای ترددهای بسته و پس از حذف مرخصی و ارفاق روزانه نمایش داده می‌شوند. کسر خودکار از حقوق اعمال نمی‌شود.</p>
 </section>
 {% if owner and not pay.approved_at %}
-<section class="card card-body mb-3"><h5>تنظیم حقوق ماه {{ month }} • تومان</h5>
+<section class="card card-body mb-3">{% if perms.personnel.view_payrollrule or request.user.is_superuser %}<a href="{% url 'admin:personnel_payrollrule_changelist' %}" class="mb-2">مدیریت مقررات بیمه، مالیات و کسورات</a>{% endif %}<h5>تنظیم حقوق ماه {{ month }} • تومان</h5>
 <form method="post">{% csrf_token %}<div class="hr-fields">
 <label>حقوق ثابت این ماه<input class="form-control" name="salary" inputmode="numeric" required value="{% if pay %}{{ pay.salary }}{% endif %}"></label>
 <label>نرخ یک ساعت اضافه‌کاری<input class="form-control" name="overtime_rate" inputmode="numeric" required value="{% if pay %}{{ pay.overtime_rate }}{% endif %}"></label>
 <label>پاداش هدف<input class="form-control" name="bonus_base" inputmode="numeric" required value="{% if pay %}{{ pay.bonus_base }}{% elif approval %}{{ approval.base_bonus|default_if_none:'0' }}{% else %}0{% endif %}"></label>
 <label>سایر مزایا<input class="form-control" name="additions" inputmode="numeric" required value="{{ pay.additions|default:'0' }}"></label>
-<label>مجموع کسورات<input class="form-control" name="deductions" inputmode="numeric" required value="{{ pay.deductions|default:'0' }}"></label>
+<label>کسورات دستی (بدون کسورات خودکار)<input class="form-control" name="deductions" inputmode="numeric" required value="{{ pay.deductions|default:'0' }}"></label>
 </div><label class="d-block mt-2">شرح مزایا و کسورات<input class="form-control" name="note" value="{{ pay.note }}" maxlength="500"></label>
 <button class="btn btn-primary mt-3" name="action" value="save">ذخیره و محاسبه پیش‌نویس</button></form></section>
 {% endif %}
@@ -62,9 +63,21 @@
 <div>اضافه‌کاری<strong>{{ slip.extra|intcomma }}</strong></div>
 <div>پاداش {{ slip.percent }}٪ از {{ pay.bonus_base|intcomma }}<strong>{{ slip.bonus|intcomma }}</strong></div>
 <div>مزایا<strong>{{ pay.additions|intcomma }}</strong></div>
-<div>کسورات<strong>{{ pay.deductions|intcomma }}</strong></div>
-<div>جمع (تومان)<strong>{{ slip.total|intcomma }}</strong></div>
+<div>کسورات دستی<strong>{{ pay.deductions|intcomma }}</strong></div>
+{% if slip.legal %}
+<div>ناخالص<strong>{{ slip.gross|intcomma }}</strong></div>
+<div>بیمه کارمند<strong>{{ slip.legal.employee|intcomma }}</strong></div>
+<div>مالیات<strong>{{ slip.legal.tax|intcomma }}</strong></div>
+<div>سایر کسورات قانونی<strong>{{ slip.legal.other|intcomma }}</strong></div>
+{% endif %}
+<div>{% if slip.legal %}خالص{% else %}جمع{% endif %} (تومان)<strong>{{ slip.total|intcomma }}</strong></div>
 </div><p>{{ pay.note }}</p>
+{% if slip.legal %}
+<p>سهم کارفرما {{ slip.legal.employer|intcomma }} تومان • جدا از کسورات کارمند</p>
+<p class="text-muted">مقررات {{ slip.legal.rule }} • معافیت مالیاتی {{ slip.legal.exemption|intcomma }} تومان</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>ردیف</th><th>پایه</th><th>درصد</th><th>ثابت</th><th>مبلغ (تومان)</th></tr></thead>
+<tbody>{% for line in slip.legal.lines %}<tr><td>{{ line.label }} • {{ line.title }}</td><td>{{ line.base|intcomma }}</td><td>{{ line.rate }}٪</td><td>{{ line.fixed|intcomma }}</td><td>{{ line.amount|intcomma }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
 {% for reason in slip.reasons %}<div class="text-danger">{{ reason }}</div>{% endfor %}
 {% if pay.approved_at %}<button class="btn btn-outline-secondary no-print align-self-start" onclick="window.print()">چاپ</button>
 {% elif not profile or not policy %}<p>برای تأیید فیش ابتدا پرونده و قواعد سال را کامل کنید.</p>

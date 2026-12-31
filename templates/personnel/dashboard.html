@@ -1,23 +1,24 @@
 {% extends 'personnel/shell.html' %}
 {% block title %}داشبورد عملکرد{% endblock %}
+{% load persian_date %}
 {% block panel %}
 {% if overview %}{% include 'personnel/_overview.html' %}{% endif %}
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-  <h4 class="fw-bold mb-0">عملکرد پرسنل در {{ days }} روز اخیر</h4>
-  <div><a class="btn btn-sm btn-outline-secondary" href="?days=30">۳۰ روز</a>
-    <a class="btn btn-sm btn-outline-secondary" href="?days=90">۹۰ روز</a>
-    <a class="btn btn-sm btn-primary" href="{% url 'personnel:list' %}">گزارش‌ها</a></div>
+  <h4 class="fw-bold mb-0">عملکرد پرسنل در {{ days|persian_digits }} روز اخیر</h4>
+  <div><a class="btn btn-sm {% if days == 30 %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?days=30">۳۰ روز</a>
+    <a class="btn btn-sm {% if days == 90 %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?days=90">۹۰ روز</a>
+</div>
 </div>
 <div class="card card-body mb-3">
   <div class="d-flex flex-wrap align-items-baseline gap-3">
-    <span class="display-5 fw-bold">{{ avg|default_if_none:"—" }}</span><span>{{ level|default_if_none:"هنوز نمره تأییدشده‌ای نیست" }}</span>
+    {% if avg != None %}<span class="display-5 fw-bold">{{ avg|persian_digits }}</span>{% endif %}<span>{{ level|default_if_none:"هنوز نمره تأییدشده‌ای نیست" }}</span>
     <span class="text-muted">{{ approved }} روز تأییدشده، {{ pending }} در انتظار بررسی، {{ objections }} اعتراض باز، {{ missing_count }} روز بدون گزارش</span>
   </div>
-  <div class="d-flex align-items-end gap-1 mt-3" style="height:140px" dir="ltr">
+  {% if trend %}<div class="d-flex align-items-end gap-1 mt-3" style="height:140px" dir="ltr">
     {% for d, score, pk in trend %}<a href="{% url 'personnel:detail' pk %}" title="{{ d }}: {{ score }}" aria-label="{{ d }}: {{ score }}"
       class="flex-fill rounded-top {% if score >= 80 %}bg-success{% elif score >= 60 %}bg-warning{% else %}bg-danger{% endif %}"
       style="height:{{ score|stringformat:'d' }}%;max-width:28px"></a>{% endfor %}
-  </div>
+  </div>{% endif %}
 </div>
 <div class="row g-3">
   <div class="col-lg-6"><div class="card card-body h-100"><h6 class="fw-bold">محورها، از ضعیف‌ترین</h6>

@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from apps.reception.models import Design, Order, OrderItem, OrderItemDesign, Services
+from apps.reception.models import Design, Order, OrderItem, OrderItemDesign, PriceChangeLog, Services
 from apps.workshop.models import WorkshopStatusLog
 from apps.workshop.services.logging import create_workshop_log
 from django.urls import reverse
@@ -131,8 +131,23 @@ def sync_measurement_status(order, user=None):
         return False
 
     for item in items:
+        old_price = item.price_at_order
         item.calculate_price()      # اگر چیزی برای پیشنهاد نباشد، قیمت دست‌نخورده می‌ماند
-        item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
+        breakdown = dict(item.pricing_breakdown or {})
+        breakdown['unit_price_at_order'] = str(item.price_at_order)
+        breakdown['foot_length'] = str(item.foot_length) if item.foot_length is not None else None
+        breakdown['final_total'] = str(item.item_total)
+        breakdown['price_updated_after_measurement'] = True
+        item.pricing_breakdown = breakdown
+        item.save(update_fields=['price_at_order', 'cost_at_order', 'pricing_breakdown', 'updated_at'])
+        if old_price != item.price_at_order:
+            PriceChangeLog.objects.create(
+                order=order, order_item=item, changed_by=user,
+                change_type='price_changed', old_unit_price=old_price,
+                new_unit_price=item.price_at_order, old_discount=item.discount,
+                new_discount=item.discount, reason='به‌روزرسانی قیمت پس از تکمیل اندازه‌گیری کارگاه',
+                pricing_breakdown=breakdown,
+            )
 
     order.measurement_status = 'completed'
     order.measurement_completed_at = timezone.now()

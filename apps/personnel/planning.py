@@ -12,11 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.decorators import group_required, user_in_groups
-from apps.core.notifications import notify_users
+from apps.core.notifications import notify_users, notify_groups
 from apps.reception.utils import parse_jalali_date, to_persian_date_str
 from .hours import WEEK, balance, bounds, locked as month_locked
 from .models import Assignment, Shift, StaffRequest
 from .roles import staff_users
+from .routines import sync
 from .views import ALL, EVALUATORS, OWNERS, _number, _request_notice
 
 
@@ -68,9 +69,13 @@ def tasks(request):
             else:
                 raise PermissionDenied
             task.save()
-        _request_notice(notify_users, [recipient], title=task.get_status_display(), message=task.title, url=url)
+        if recipient:
+            _request_notice(notify_users, [recipient], title=task.get_status_display(), message=task.title, url=url)
+        elif task.status == 'review':
+            _request_notice(notify_groups, EVALUATORS + OWNERS, title='نتیجه وظیفه روزانه', message=task.title, url=url)
         messages.success(request, 'وضعیت وظیفه ثبت شد.')
         return redirect(url)
+    sync()
     rows = Assignment.objects.select_related('user', 'manager')
     if not manager:
         rows = rows.filter(user=request.user)
@@ -80,6 +85,7 @@ def tasks(request):
     else:
         state = 'active'
         rows = rows.exclude(status__in=['done', 'cancelled'])
+    rows = rows.order_by('-urgent', 'due', '-pk')
     page = Paginator(rows, 30).get_page(request.GET.get('page'))
     for task in page:
         task.late = task.due < today and task.status in ('open', 'doing')
@@ -155,3 +161,4 @@ def calendar(request):
         year=year, month=month, months=range(1,13), weekdays=WEEK, locked=locked,
         first=to_persian_date_str(start), last=to_persian_date_str(stop-timedelta(days=1)),
         hours=balance(user, year, month)))
+

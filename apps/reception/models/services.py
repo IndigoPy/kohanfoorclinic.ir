@@ -101,8 +101,9 @@ class ServiceSizePrice(TimeStampedModel):
     @classmethod
     def find_price(cls, service, foot_length, variant=None):
         qs = cls.objects.filter(service=service)
-        if variant:
-            qs = qs.filter(variant=variant)
+        # A missing variant means the service-level price table. Do not let a
+        # row belonging to another variant become an accidental fallback.
+        qs = qs.filter(variant=variant)
         return qs.filter(
             foot_length_min__lte=foot_length,
             foot_length_max__gte=foot_length,

@@ -2,7 +2,7 @@ import jdatetime
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -11,6 +11,7 @@ from django.views.decorators.cache import never_cache
 from apps.core.decorators import group_required, user_in_groups
 from apps.reception.utils import parse_jalali_date, to_persian_date_str
 from . import hours
+from .charges import deductions
 from .models import AnnualPolicy, EmployeeProfile, MonthlyApproval, Payroll
 from .roles import staff_users
 from .views import ALL, EVALUATORS, OWNERS, _month_data, _number
@@ -32,10 +33,17 @@ def calculate(pay, month, approval, overtime_ok):
     percent = approval.bonus_percent if approval else month['percent'] or 0
     bonus = (pay.bonus_base * percent + 50) // 100
     extra = (h['overtime_minutes'] * pay.overtime_rate + 30) // 60 if h['overtime'] else 0
-    total = pay.salary + extra + bonus + pay.additions - pay.deductions
+    income = dict(salary=pay.salary, extra=extra, bonus=bonus, additions=pay.additions)
+    gross = sum(income.values())
+    try:
+        legal = deductions(pay.year, pay.month, income)
+    except ValidationError as error:
+        reasons.extend(error.messages)
+        legal = None
+    total = gross - pay.deductions - (legal['withheld'] if legal else 0)
     if total < 0:
         reasons.append('کسورات از مجموع دریافتی بیشتر است.')
-    return dict(percent=percent, bonus=bonus, extra=extra, total=total, reasons=reasons,
+    return dict(gross=gross, legal=legal, percent=percent, bonus=bonus, extra=extra, total=total, reasons=reasons,
                 **{k: h[k] for k in ('worked','required','overtime','late','early','hourly')})
 
 

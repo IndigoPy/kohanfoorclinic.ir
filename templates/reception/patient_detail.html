@@ -1518,6 +1518,18 @@
         </span>
         <span class="small fw-bold text-success fs-6">{{ item.formatted_item_total }} تومان</span>
     </div>
+    {% if item.pricing_breakdown.extras or item.pricing_breakdown.designs %}
+    <details class="small mb-2 px-2">
+        <summary class="text-muted">جزئیات محاسبه قیمت</summary>
+        <div class="mt-2 text-muted">
+            {% if item.pricing_breakdown.calculated_base %}<div>قیمت پایه محاسبه‌شده: {{ item.pricing_breakdown.calculated_base }}</div>{% endif %}
+            {% for extra in item.pricing_breakdown.extras %}<div>{{ extra.label }}: {{ extra.amount }}</div>{% endfor %}
+            {% for design in item.pricing_breakdown.designs %}<div>طراحی: {{ design.price }}{% if design.coefficient %} × {{ design.coefficient }}{% endif %}</div>{% endfor %}
+            {% if item.pricing_breakdown.discount_per_unit %}<div>تخفیف هر واحد: {{ item.pricing_breakdown.discount_per_unit }}</div>{% endif %}
+            {% if item.pricing_breakdown.final_total %}<div class="fw-bold">مبلغ نهایی Snapshot: {{ item.pricing_breakdown.final_total }}</div>{% endif %}
+        </div>
+    </details>
+    {% endif %}
     <div class="mb-2">
     {% if item.specs_status == 'completed' %}
         <span class="badge bg-success">مشخصات تایید شد</span>
@@ -1534,6 +1546,7 @@
         (قیمت فعلی {{ item.formatted_price }}).</span>
     <form method="post" action="{% url 'reception:apply-suggested-price' item.id %}" class="m-0">
         {% csrf_token %}
+        <input type="text" name="reason" class="form-control form-control-sm d-inline-block" style="width:220px" placeholder="دلیل تغییر قیمت (اختیاری)">
         <button type="submit" class="btn btn-sm btn-warning">اعمال قیمت پیشنهادی</button>
     </form>
 </div>
@@ -1607,6 +1620,21 @@
                 </div>
             </div>
         </div>
+
+        {% if order.price_change_logs.all %}
+        <details class="mt-3 mb-3">
+            <summary class="small text-muted">تاریخچه تغییرات قیمت</summary>
+            <div class="table-responsive mt-2"><table class="table table-sm small">
+                <thead><tr><th>زمان</th><th>نوع تغییر</th><th>قیمت</th><th>تخفیف</th><th>دلیل</th><th>کاربر</th></tr></thead>
+                <tbody>{% for log in order.price_change_logs.all %}<tr>
+                    <td>{{ log.created_at|date:"Y/m/d H:i" }}</td><td>{{ log.get_change_type_display }}</td>
+                    <td>{{ log.old_unit_price }} ← {{ log.new_unit_price }}</td>
+                    <td>{{ log.old_discount }} ← {{ log.new_discount }}</td><td>{{ log.reason|default:"—" }}</td>
+                    <td>{{ log.changed_by.get_full_name|default:log.changed_by.username|default:"—" }}</td>
+                </tr>{% endfor %}</tbody>
+            </table></div>
+        </details>
+        {% endif %}
 
         <!-- Modal تایید حذف -->
         <div class="modal fade" id="deleteOrderModal{{ order.id }}" tabindex="-1" aria-labelledby="deleteOrderModalLabel{{ order.id }}" aria-hidden="true">

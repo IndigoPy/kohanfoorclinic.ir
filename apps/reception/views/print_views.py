@@ -1,4 +1,5 @@
 # reception/views/print_views.py
+from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -42,18 +43,22 @@ def print_order_invoice(request, order_id, print_type):
         return back
 
     rows = []
+    snapshot = invoice.pricing_snapshot or {}
+    snapshot_items = {str(row.get('item_id')): row for row in snapshot.get('items', [])}
     for item in order.items.all():
         if item.status == 'cancelled':
             continue
         designs = list(item.designs.all())
         unit = item.price_at_order + sum(d.price_at_order for d in designs)
+        saved = snapshot_items.get(str(item.id), {})
         rows.append({
             'name': item.service.name,
             'designs': '، '.join(d.design.name for d in designs),
             'quantity': item.quantity,
-            'unit': _money(unit),
-            'discount': _money(item.discount) if item.discount else '',
-            'total': _money(item.item_total),
+            'unit': _money(Decimal(saved.get('unit_price', item.price_at_order)) + sum(d.price_at_order for d in designs)),
+            'discount': _money(Decimal(saved.get('discount', item.discount))) if Decimal(saved.get('discount', item.discount)) else '',
+            'total': _money(Decimal(saved.get('total', item.item_total))),
+            'breakdown': saved.get('breakdown', item.pricing_breakdown) or {},
         })
 
     return render(request, template, {
@@ -62,6 +67,10 @@ def print_order_invoice(request, order_id, print_type):
         'rows': rows,
         'has_discount': any(r['discount'] for r in rows),
         'order_discount': _money(order.discount) if order.discount else '',
+        'snapshot_total': _money(Decimal(snapshot.get('order_total', order.total_price))),
+        'snapshot_paid': _money(Decimal(snapshot.get('paid', order.total_paid))),
+        'snapshot_remaining': _money(Decimal(snapshot.get('remaining', order.remaining_amount))),
+        'snapshot_discount': _money(Decimal(snapshot.get('order_discount', order.discount))) if snapshot.get('order_discount') else '',
         'issued_date': to_persian_date_str(invoice.issued_at),
         'settings': PrintSettings.load(),
     })

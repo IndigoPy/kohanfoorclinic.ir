@@ -69,6 +69,12 @@
           <td>{{ item.formatted_designs_total }} تومان</td>
           <td class="fw-bold">{{ item.formatted_item_total }} تومان</td>
         </tr>
+        {% if item.pricing_breakdown.extras or item.pricing_breakdown.designs %}
+        <tr class="small text-muted"><td></td><td colspan="5">جزئیات قیمت
+          {% for extra in item.pricing_breakdown.extras %} | {{ extra.label }}: {{ extra.amount }}{% endfor %}
+          {% for design in item.pricing_breakdown.designs %} | طراحی: {{ design.price }}{% endfor %}
+        </td></tr>
+        {% endif %}
         {% empty %}
         <tr>
           <td colspan="6" class="text-center text-muted">آیتمی برای این سفارش ثبت نشده است.</td>

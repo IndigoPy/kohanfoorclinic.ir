@@ -238,6 +238,26 @@ class MeasurementAdmin(admin.ModelAdmin):
     list_filter = ("is_size_driver",)
 
 
+@admin.register(PriceChangeLog)
+class PriceChangeLogAdmin(admin.ModelAdmin):
+    list_display = (
+        'created_at', 'order', 'order_item', 'change_type',
+        'old_unit_price', 'new_unit_price', 'old_discount', 'new_discount',
+        'changed_by',
+    )
+    list_filter = ('change_type', 'created_at')
+    search_fields = (
+        'order__patient__first_name', 'order__patient__last_name',
+        'order__patient__phone', 'order_item__service__name',
+        'changed_by__username',
+    )
+    readonly_fields = (
+        'created_at', 'updated_at', 'order', 'order_item', 'changed_by',
+        'change_type', 'old_unit_price', 'new_unit_price',
+        'old_discount', 'new_discount', 'pricing_breakdown', 'reason',
+    )
+
+
 # =============================
 # Order Inlines
 # =============================

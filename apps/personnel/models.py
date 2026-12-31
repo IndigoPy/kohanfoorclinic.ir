@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -105,7 +106,9 @@ class Assignment(models.Model):
     STATES = [('open', 'واگذار شده'), ('doing', 'در حال انجام'),
               ('review', 'منتظر بررسی'), ('done', 'تأیید شده'), ('cancelled', 'لغو شده')]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    manager = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    manager = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    routine_key = models.CharField(max_length=100, unique=True, null=True)
+    source_url = models.CharField(max_length=300, blank=True)
     title = models.CharField(max_length=180)
     instructions = models.TextField(blank=True)
     due = models.DateField()
@@ -177,3 +180,48 @@ class Payroll(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'year', 'month'], name='personnel_pay_month')]
+
+
+
+class PayrollRule(models.Model):
+    year = models.PositiveSmallIntegerField('سال شمسی', validators=[MinValueValidator(1300), MaxValueValidator(1500)])
+    month = models.PositiveSmallIntegerField('از ابتدای ماه', validators=[MinValueValidator(1), MaxValueValidator(12)])
+    source = models.CharField('مرجع و شماره مصوبه', max_length=250)
+    enabled = models.BooleanField('تأیید و فعال‌سازی', default=False)
+    exemption = models.PositiveBigIntegerField('معافیت ماهانه مالیات (تومان)', default=0)
+    insurance_floor = models.PositiveBigIntegerField('حداقل پایه بیمه (تومان)', default=0)
+    insurance_cap = models.PositiveBigIntegerField('سقف پایه بیمه (تومان، خالی یعنی نامحدود)', blank=True, null=True)
+    deductible = models.DecimalField('درصد بیمه کارمند قابل کسر از پایه مالیات', max_digits=7, decimal_places=4,
+        default=0, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'مقررات ماهانه حقوق'
+        verbose_name_plural = 'نرخ بیمه، مالیات و کسورات حقوق'
+        ordering = ['-year', '-month']
+        constraints = [models.UniqueConstraint(fields=['year','month'], name='unique_payroll_rule_start')]
+
+    def __str__(self):
+        return f'{self.year}/{self.month} • {self.source}'
+
+
+class Charge(models.Model):
+    TYPES = [('employee','بیمه کارمند'), ('employer','بیمه کارفرما'), ('tax','مالیات پلکانی'),
+             ('other','سایر کسورات قانونی')]
+    rule = models.ForeignKey(PayrollRule, related_name='charges', on_delete=models.CASCADE)
+    kind = models.CharField('نوع', max_length=12, choices=TYPES)
+    title = models.CharField('عنوان', max_length=80)
+    rate = models.DecimalField('درصد', max_digits=7, decimal_places=4,
+        validators=[MinValueValidator(0), MaxValueValidator(100)])
+    amount = models.PositiveBigIntegerField('مبلغ ثابت سایر کسورات', default=0)
+    threshold = models.PositiveBigIntegerField('شروع پله پس از معافیت', default=0)
+    salary = models.BooleanField('حقوق', default=True)
+    extra = models.BooleanField('اضافه‌کاری', default=True)
+    bonus = models.BooleanField('پاداش', default=True)
+    additions = models.BooleanField('مزایا', default=True)
+
+    class Meta:
+        verbose_name = 'ردیف محاسبه'
+        verbose_name_plural = 'ردیف‌های ماهانه به تومان'
+        ordering = ['kind', 'threshold', 'pk']
+

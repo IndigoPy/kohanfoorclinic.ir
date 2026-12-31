@@ -493,7 +493,7 @@ def patient_detail(request, patient_id):
     orders_qs = (
         Order.objects.filter(patient=patient)
         .select_related('invoice')
-        .prefetch_related('items__service', 'items__designs__design')
+        .prefetch_related('items__service', 'items__designs__design', 'price_change_logs__changed_by')
         .order_by('-created_at')
     )
 

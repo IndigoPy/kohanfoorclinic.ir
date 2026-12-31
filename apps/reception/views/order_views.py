@@ -620,8 +620,20 @@ def apply_suggested_price(request, item_id):
         return back
 
     old = item.price_at_order
+    old_discount = item.discount
     item.price_at_order = price
-    item.save(update_fields=['price_at_order', 'updated_at'])
+    breakdown = dict(item.pricing_breakdown or {})
+    breakdown['unit_price_at_order'] = str(price)
+    breakdown['final_total'] = str((price - item.discount) * item.quantity + item.designs_total_price)
+    item.pricing_breakdown = breakdown
+    item.save(update_fields=['price_at_order', 'pricing_breakdown', 'updated_at'])
+    PriceChangeLog.objects.create(
+        order=order, order_item=item, changed_by=request.user,
+        change_type='price_changed', old_unit_price=old, new_unit_price=price,
+        old_discount=old_discount, new_discount=old_discount,
+        reason=request.POST.get('reason', '').strip() or 'اعمال قیمت پیشنهادی',
+        pricing_breakdown=breakdown,
+    )
     order.recalculate_total()
     order.update_payment_status()
     messages.success(request, f'قیمت از {old:,.0f} به {price:,.0f} تومان تغییر کرد.')

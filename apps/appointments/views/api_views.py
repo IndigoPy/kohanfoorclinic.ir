@@ -91,7 +91,7 @@ def calendar_events_api(request):
             color = '#17a2b8'  # فیروزه‌ای
         elif appt.appointment_type == 'follow_up':
             color = '#6f42c1'  # بنفش
-        elif appt.appointment_type == 'check':
+        elif appt.appointment_type == 'checkup':
             color = '#fd7e14'  # نارنجی
 
         # ترکیب تاریخ و ساعت برای نقطه شروع و پایان در تقویم

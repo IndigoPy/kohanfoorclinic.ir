@@ -12,7 +12,8 @@ urlpatterns = [
     path('api/calendar/', views.CalendarApiView.as_view(), name='api_calendar'),
 
     # --- APIهای دیگر ---
-    path('api/calendar-events/', views.calendar_events_api, name='api_calendar_events'),
+    # مسیر قدیمی برای سازگاری باقی می‌ماند و به همان API واحد تقویم وصل است.
+    path('api/calendar-events/', views.CalendarApiView.as_view(), name='api_calendar_events'),
     path('api/update_event_time/', views.update_event_time, name='api_update_event_time'),
     path('ajax/load-dynamic-fields/', views.load_dynamic_fields, name='ajax_load_dynamic_fields'),
     path(

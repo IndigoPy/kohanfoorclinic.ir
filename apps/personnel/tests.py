@@ -90,7 +90,7 @@ class PersonnelTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 200)
         self.client.post(url, dict(action='assign', user=worker.pk, title='repair',
                                    due=to_persian_date_str(timezone.localdate())))
-        task = Assignment.objects.get()
+        task = Assignment.objects.get(routine_key=None)
         self.login('Reception')
         self.assertNotContains(self.client.get(url), 'repair')
         self.login('Workshop')
@@ -282,6 +282,10 @@ class PersonnelTests(TestCase):
         self.assertEqual(page.context['leave']['remaining'], '92:00')
         self.assertEqual(page.context['hours']['late'], '00:15')
         self.assertEqual(page.context['hours']['early'], '00:05')
+        from .models import PayrollRule, Charge
+        rule = PayrollRule.objects.create(year=1401,month=1,source='test',enabled=True)
+        for kind in ('employee','employer','tax'):
+            Charge.objects.create(rule=rule,kind=kind,title=kind,rate=0)
         amounts = dict(action='save', salary='۱۰۰۰۰', overtime_rate='600', bonus_base='1000',
                        additions='200', deductions='300', note='private-note')
         self.client.post(url, amounts)
@@ -294,9 +298,68 @@ class PersonnelTests(TestCase):
                                        bonus_percent=80, approved_by=owner)
         self.client.post(url, dict(action='final'))
         self.assertEqual(Payroll.objects.get().snapshot['total'], 10700)
+        rule.charges.update(rate=5)
+        self.assertEqual(self.client.get(url).context['slip']['total'], 10700)
         self.login('Manager')
         self.assertNotContains(self.client.get(url), 'private-note')
         self.login('Reception')
         self.assertNotContains(self.client.get(url), 'private-note')
         self.login('WorkshopLead')
         self.assertContains(self.client.get(url), 'private-note')
+
+    def test_auto_charges(self):
+        from django.core.exceptions import ValidationError
+        from .models import PayrollRule, Charge
+        from .charges import deductions
+        rule = PayrollRule.objects.create(year=1402,month=3,source='sample',enabled=True,
+            exemption=1000,insurance_cap=5000,deductible=50)
+        income = dict(salary=8000,extra=1000,bonus=250,additions=0)
+        with self.assertRaises(ValidationError):
+            deductions(1402,2,income)
+        for kind,rate in [('employee',10),('employer',20),('tax',10)]:
+            Charge.objects.create(rule=rule,kind=kind,title=kind,rate=rate)
+        Charge.objects.create(rule=rule,kind='tax',title='second',threshold=3000,rate=20)
+        Charge.objects.create(rule=rule,kind='other',title='fixed',rate=0,amount=50)
+        data = deductions(1402,4,income)
+        self.assertEqual((data['employee'],data['employer'],data['tax'],data['withheld']), (500,1000,1300,1850))
+        Charge.objects.create(rule=rule,kind='tax',title='duplicate',threshold=3000,rate=5)
+        with self.assertRaises(ValidationError):
+            deductions(1402,4,income)
+
+    def test_admin_rule_entry(self):
+        from .models import PayrollRule
+        admin = User.objects.create_superuser(username='admin-test', password=None)
+        self.client.force_login(admin)
+        url = reverse('admin:personnel_payrollrule_add')
+        self.assertEqual(self.client.get(url).status_code, 200)
+        data = {'year':1404,'month':1,'enabled':'on','source':'test','exemption':0,'insurance_floor':0,
+                'deductible':0,'charges-TOTAL_FORMS':3,'charges-INITIAL_FORMS':0,'_save':'save'}
+        for i,k in enumerate(('employee','employer','tax')):
+            for field,value in dict(title=k,kind=k,rate=1,threshold=0,amount=0,salary='on').items():
+                data[f'charges-{i}-{field}'] = value
+        self.assertEqual(self.client.post(url,data).status_code,302)
+        self.assertEqual(PayrollRule.objects.get().charges.count(),3)
+
+    def test_routines(self):
+        from datetime import time
+        from django.utils import timezone
+        from apps.crm.models import FollowUp
+        from .models import Shift, Assignment
+        from .routines import sync
+        manager = self.login('Manager')
+        worker = self.login('Workshop')
+        user = self.login('Reception')
+        day = timezone.localdate()
+        Shift.objects.create(user=user, planner=manager, date=day, start=time(9), end=time(16))
+        Shift.objects.create(user=worker, planner=manager, date=day)
+        fu = FollowUp.objects.create(reason='manual',due_date=day)
+        self.assertEqual(sync(),3)
+        self.assertEqual(sync(),0)
+        fu.refresh_from_db()
+        self.assertEqual(fu.assigned_to,user)
+        self.assertFalse(Assignment.objects.filter(user=worker).exists())
+        self.assertContains(self.client.get(reverse('personnel:tasks')), 'تماس‌های بی‌پاسخ')
+        fu.status = 'done'
+        fu.save()
+        sync()
+        self.assertEqual(Assignment.objects.get(routine_key=f'follow:{fu.pk}').status,'cancelled')

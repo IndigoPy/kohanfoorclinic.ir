@@ -308,7 +308,7 @@ $(function () {
   function makeItem(src) {
     const it = Object.assign({
       item_id: null, service_id: null, service_name: '', quantity: 1, unit_price: 0, discount: 0,
-      send_to: 'manufacturer', priority: 'normal', delivery_date: '', notes: '',
+      send_to: 'manufacturer', priority: 'normal', delivery_date: '', notes: '', price_change_reason: '',
       status: 'pending', locked: false, has_size: false, has_schema: false,
       specs_status: 'pending', specs: null, suggested_price: null, designs: [],
       source: 'manual', open: true,
@@ -518,6 +518,8 @@ $(function () {
               <div class="input-group"><input type="text" class="form-control" inputmode="numeric" data-f="unit_price" value="${fmt(it.unit_price)}"><span class="input-group-text">تومان</span></div></div>
             <div class="col-md-3"><label class="form-label">تخفیف (هر واحد)</label>
               <div class="input-group"><input type="text" class="form-control" inputmode="numeric" data-f="discount" value="${fmt(it.discount)}"><span class="input-group-text">تومان</span></div></div>
+            <div class="col-md-6"><label class="form-label">دلیل تغییر قیمت یا تخفیف</label>
+              <input type="text" class="form-control" data-f="price_change_reason" value="${esc(it.price_change_reason || '')}" placeholder="اختیاری"></div>
             <div class="col-md-3"><label class="form-label">جمع طراحی‌ها (هر واحد)</label>
               <div class="form-control bg-light" data-role="design-sum">0</div></div>
             <div class="col-md-3"><label class="form-label">جمع این قلم</label>
@@ -774,6 +776,7 @@ updateTotals(it);
         quantity: it.quantity,
         unit_price: it.unit_price,
         discount: it.discount,
+        price_change_reason: it.price_change_reason || '',
         send_to: it.send_to,
         priority: it.priority,
         delivery_date: it.delivery_date,

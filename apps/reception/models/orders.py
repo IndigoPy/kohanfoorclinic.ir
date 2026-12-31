@@ -353,6 +353,11 @@ class OrderItem(TimeStampedModel):
     price_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     cost_at_order = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    pricing_breakdown = models.JSONField(
+        default=dict, blank=True,
+        verbose_name="جزئیات محاسبه قیمت",
+        help_text="Snapshot اجزای قیمت در زمان ثبت یا ویرایش قلم",
+    )
 
     send_to = models.CharField(
         max_length=50,
@@ -541,6 +546,34 @@ class OrderItemDesign(TimeStampedModel):
     def __str__(self):
         return f"{self.design} x {self.quantity}"
 
+
+class PriceChangeLog(TimeStampedModel):
+    """Immutable audit record for price and discount changes on an order item."""
+
+    CHANGE_TYPES = (
+        ('created', 'ایجاد قیمت'),
+        ('price_changed', 'تغییر قیمت'),
+        ('discount_changed', 'تغییر تخفیف'),
+        ('price_and_discount_changed', 'تغییر قیمت و تخفیف'),
+    )
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='price_change_logs')
+    order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name='price_change_logs')
+    changed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='price_change_logs',
+    )
+    change_type = models.CharField(max_length=32, choices=CHANGE_TYPES)
+    old_unit_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    new_unit_price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    old_discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    new_discount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reason = models.TextField(blank=True, default='')
+    pricing_breakdown = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
 # =============================
 # OrderService (نسخه نهایی)
 # =============================
@@ -565,6 +598,38 @@ class OrderService:
         if coef <= 0:
             raise ValueError('ضریب طراحی باید بزرگ‌تر از صفر باشد.')
         return unit, coef, (unit * coef).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+
+    @classmethod
+    def _pricing_breakdown(cls, service, item, designs, unit_price, discount, quantity):
+        """Return JSON-safe pricing details retained with the order item."""
+        from .services import compute_item_price
+
+        calculated = compute_item_price(
+            service, item.get('dynamic_fields') or {}, item.get('foot_length'), item.get('variant')
+        )
+        design_rows = []
+        for design in designs:
+            unit, coef, line = cls._design_amounts(design)
+            design_rows.append({
+                'design_id': design.get('design_id'),
+                'unit_price': str(unit), 'coefficient': str(coef),
+                'price': str(line), 'side': design.get('side') or '',
+            })
+        return {
+            'source': calculated.get('source', 'manual'),
+            'calculated_base': str(calculated.get('base', 0)),
+            'extras': [
+                {'label': e['label'], 'amount': str(e['amount'])}
+                for e in calculated.get('extras', [])
+            ],
+            'designs': design_rows,
+            'unit_price_at_order': str(unit_price),
+            'discount_per_unit': str(discount),
+            'quantity': quantity,
+            'final_total': str((unit_price - discount) * quantity + sum(
+                (Decimal(row['price']) * quantity for row in design_rows), Decimal('0')
+            )),
+        }
 
     @staticmethod
     def _parse_order_datetime(raw_order_date):
@@ -651,9 +716,24 @@ class OrderService:
 
             # قلم ارسال‌شده به کارگاه/تامین‌کننده: فقط بخش مالی
             if order_item and order_item.status not in cls.REMOVABLE_STATUSES:
+                old_price, old_discount = order_item.price_at_order, order_item.discount
                 order_item.price_at_order = unit_price
                 order_item.discount = discount
-                order_item.save(update_fields=['price_at_order', 'discount', 'updated_at'])
+                order_item.pricing_breakdown = cls._pricing_breakdown(
+                    service, item, designs, unit_price, discount, order_item.quantity
+                )
+                order_item.save(update_fields=['price_at_order', 'discount', 'pricing_breakdown', 'updated_at'])
+                if old_price != unit_price or old_discount != discount:
+                    change_type = ('price_and_discount_changed' if old_price != unit_price and old_discount != discount
+                                   else 'price_changed' if old_price != unit_price else 'discount_changed')
+                    PriceChangeLog.objects.create(
+                        order=order, order_item=order_item,
+                        changed_by=order_data.get('created_by'), change_type=change_type,
+                        old_unit_price=old_price, new_unit_price=unit_price,
+                        old_discount=old_discount, new_discount=discount,
+                        reason=item.get('price_change_reason', '').strip() or 'تغییر دستی از فرم سفارش',
+                        pricing_breakdown=order_item.pricing_breakdown,
+                    )
                 kept_ids.add(order_item.id)
                 saved_item_ids.append(order_item.id)
                 continue
@@ -677,6 +757,7 @@ class OrderService:
             )
 
             if order_item:
+                old_price, old_discount = order_item.price_at_order, order_item.discount
                 if order_item.service_id != service.id:
                     old_svc = order_item.service
                     old_has_schema = (old_svc.measurements.exists()
@@ -693,7 +774,21 @@ class OrderService:
 
                 for key, value in fields.items():
                     setattr(order_item, key, value)
+                order_item.pricing_breakdown = cls._pricing_breakdown(
+                    service, item, designs, unit_price, discount, quantity
+                )
                 order_item.save()
+                if old_price != unit_price or old_discount != discount:
+                    change_type = ('price_and_discount_changed' if old_price != unit_price and old_discount != discount
+                                   else 'price_changed' if old_price != unit_price else 'discount_changed')
+                    PriceChangeLog.objects.create(
+                        order=order, order_item=order_item,
+                        changed_by=order_data.get('created_by'), change_type=change_type,
+                        old_unit_price=old_price, new_unit_price=unit_price,
+                        old_discount=old_discount, new_discount=discount,
+                        reason=item.get('price_change_reason', '').strip() or 'تغییر دستی از فرم سفارش',
+                        pricing_breakdown=order_item.pricing_breakdown,
+                    )
                 order_item.designs.all().delete()
             else:
                 order_item = OrderItem.objects.create(
@@ -702,11 +797,29 @@ class OrderService:
                     specs_status='pending' if has_schema else 'completed',
                     **fields,
                 )
+                order_item.pricing_breakdown = cls._pricing_breakdown(
+                    service, item, designs, unit_price, discount, quantity
+                )
+                order_item.save(update_fields=['pricing_breakdown', 'updated_at'])
+                PriceChangeLog.objects.create(
+                    order=order, order_item=order_item,
+                    changed_by=order_data.get('created_by'), change_type='created',
+                    new_unit_price=unit_price, new_discount=discount,
+                    reason=item.get('price_change_reason', '').strip() or 'ثبت قیمت اولیه سفارش',
+                    pricing_breakdown=order_item.pricing_breakdown,
+                )
 
             # قیمت پیشنهادی (جدول سایز / گزینه‌ها) فقط وقتی پذیرش قیمت را از پیش‌فرض تغییر نداده
             if order_item.price_at_order in (0, (service.unit_price or 0)):
                 order_item.calculate_price()
-                order_item.save(update_fields=['price_at_order', 'cost_at_order', 'updated_at'])
+                order_item.pricing_breakdown = cls._pricing_breakdown(
+                    service, item, designs, order_item.price_at_order, discount, quantity
+                )
+                order_item.save(update_fields=['price_at_order', 'cost_at_order', 'pricing_breakdown', 'updated_at'])
+                PriceChangeLog.objects.filter(
+                    order_item=order_item, change_type='created'
+                ).order_by('-created_at').update(new_unit_price=order_item.price_at_order,
+                                                pricing_breakdown=order_item.pricing_breakdown)
 
             for d in designs:
                 design = Design.objects.filter(id=d['design_id']).first()
@@ -915,6 +1028,7 @@ class OrderInvoice(TimeStampedModel):
         db_index=True,
         verbose_name='زمان صدور',
     )
+    pricing_snapshot = models.JSONField(default=dict, blank=True, verbose_name='Snapshot مالی فاکتور')
 
     class Meta:
         verbose_name = 'فاکتور سفارش'
@@ -928,6 +1042,19 @@ class OrderInvoice(TimeStampedModel):
 
     def __str__(self):
         return self.invoice_number
+
+    @staticmethod
+    def _pricing_snapshot(order):
+        return {
+            'order_total': str(order.total_price), 'order_discount': str(order.discount),
+            'paid': str(order.total_paid), 'remaining': str(order.remaining_amount),
+            'items': [{
+                'item_id': item.id, 'service': item.service.name, 'quantity': item.quantity,
+                'unit_price': str(item.price_at_order), 'discount': str(item.discount),
+                'total': str(item.item_total), 'breakdown': item.pricing_breakdown or {},
+            } for item in order.items.select_related('service').prefetch_related('designs')
+              if item.status != 'cancelled'],
+        }
 
     @classmethod
     def issue_for_order(cls, order, user=None):
@@ -963,6 +1090,7 @@ class OrderInvoice(TimeStampedModel):
                         daily_sequence=next_sequence,
                         issued_by=user if user and user.is_authenticated else None,
                         issued_at=now,
+                        pricing_snapshot=cls._pricing_snapshot(order),
                     )
 
                     return invoice, True
