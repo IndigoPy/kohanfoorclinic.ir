@@ -21,6 +21,7 @@ urlpatterns = [
     views.update_appointment_status,
     name='api_update_appointment_status'
 ),
+    path('api/start-examination/', views.start_examination, name='api_start_examination'),
 
 
     path('create/', views.AppointmentCreateView.as_view(), name='create'),

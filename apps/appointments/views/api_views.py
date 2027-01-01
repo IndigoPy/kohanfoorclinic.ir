@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
 import datetime
 import jdatetime
 from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 import logging
 from django.utils.encoding import force_str
 from apps.core.mixins import StaffRequiredMixin, staff_view
@@ -299,12 +300,38 @@ def update_appointment_status(request):
             status=404
         )
 
+    allowed_transitions = {
+        'scheduled': {'confirmed', 'waiting', 'canceled', 'no_show', 'rescheduled'},
+        'confirmed': {'waiting', 'canceled', 'no_show', 'rescheduled'},
+        'waiting': {'completed', 'canceled'},
+        'completed': set(),
+        'canceled': set(),
+        'no_show': set(),
+        'rescheduled': set(),
+    }
+    if new_status != appointment.status and new_status not in allowed_transitions.get(appointment.status, set()):
+        return JsonResponse(
+            {'success': False, 'error': 'تغییر وضعیت از حالت فعلی مجاز نیست.'}, status=400
+        )
+    if new_status in NOTE_STATUSES and not note:
+        return JsonResponse(
+            {'success': False, 'error': 'برای لغو، عدم حضور یا جابه‌جایی ثبت دلیل الزامی است.'}, status=400
+        )
+
     try:
         appointment._changed_by = request.user
         appointment.status = new_status
         # توضیحات فقط برای وضعیت‌های لغو، عدم حضور و جابه‌جایی نگه داشته می‌شود
         appointment.status_note = note if new_status in NOTE_STATUSES else ''
-        appointment.save(update_fields=['status', 'status_note'])
+        update_fields = ['status', 'status_note', 'updated_at']
+        if new_status == 'waiting':
+            appointment.checked_in_at = appointment.checked_in_at or timezone.now()
+            appointment.checked_in_by = request.user
+            update_fields += ['checked_in_at', 'checked_in_by']
+        elif new_status == 'completed':
+            appointment.completed_at = appointment.completed_at or timezone.now()
+            update_fields.append('completed_at')
+        appointment.save(update_fields=update_fields)
     except Exception as error:
         logger.exception('Unexpected error while updating appointment status')
         return JsonResponse(
@@ -319,3 +346,20 @@ def update_appointment_status(request):
         'status_label': force_str(appointment.get_status_display()),
         'status_note': appointment.status_note,
     })
+
+
+@staff_view
+@require_POST
+def start_examination(request):
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+        appointment = Appointment.objects.get(pk=payload.get('id'))
+    except (json.JSONDecodeError, Appointment.DoesNotExist, TypeError, ValueError):
+        return JsonResponse({'success': False, 'error': 'نوبت معتبر پیدا نشد.'}, status=400)
+    if appointment.status != 'waiting':
+        return JsonResponse({'success': False, 'error': 'فقط نوبت‌های حاضر در صف قابل شروع هستند.'}, status=400)
+    appointment.examination_started_at = appointment.examination_started_at or timezone.now()
+    appointment.examination_started_by = appointment.examination_started_by or request.user
+    appointment._changed_by = request.user
+    appointment.save(update_fields=['examination_started_at', 'examination_started_by', 'updated_at'])
+    return JsonResponse({'success': True, 'started_at': appointment.examination_started_at.isoformat()})

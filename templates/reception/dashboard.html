@@ -180,6 +180,44 @@
 
     <!-- Stats Cards -->
     <div class="row g-4 mb-5">
+        <div class="col-12">
+            <div class="card shadow-sm border-primary">
+                <div class="card-header bg-primary bg-opacity-10 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-primary"><i class="fas fa-sign-in-alt me-2"></i>نوبت‌های امروز، ثبت ورود</h6>
+                    <span class="badge bg-primary">{{ today_checkin_queue|length }}</span>
+                </div>
+                <div class="card-body p-0">
+                    {% for appt in today_checkin_queue %}
+                    <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                        <div><strong>{% if appt.patient %}{{ appt.patient.full_name }}{% else %}{{ appt.first_name }} {{ appt.last_name }}{% endif %}</strong>
+                            <small class="text-muted d-block">{{ appt.start_time|time:"H:i" }} · {{ appt.get_appointment_type_display }}</small></div>
+                        <button class="btn btn-sm btn-primary check-in-btn" data-id="{{ appt.id }}">ثبت ورود</button>
+                    </div>
+                    {% empty %}<div class="p-3 text-muted text-center">نوبت آماده ثبت ورود وجود ندارد.</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card shadow-sm border-success">
+                <div class="card-header bg-success bg-opacity-10 text-success fw-bold"><i class="fas fa-list-ol me-2"></i>صف انتظار معاینه</div>
+                <div class="card-body p-0">
+                {% for appt in waiting_queue %}
+                    <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                        <div><span class="badge bg-success me-2">{{ appt.queue_number }}</span><strong>{% if appt.patient %}{{ appt.patient.full_name }}{% else %}{{ appt.first_name }} {{ appt.last_name }}{% endif %}</strong>
+                            <small class="text-muted d-block ms-5">زمان انتظار: {{ appt.wait_minutes }} دقیقه</small></div>
+                        {% if not appt.examination_started_at %}<button class="btn btn-sm btn-outline-success start-exam-btn" data-id="{{ appt.id }}">شروع معاینه</button>{% else %}<button class="btn btn-sm btn-info finish-exam-btn" data-id="{{ appt.id }}">پایان معاینه</button>{% endif %}
+                    </div>
+                {% empty %}<div class="p-3 text-center text-muted">صف انتظار خالی است.</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="col-12"><div class="row g-3">
+            <div class="col-md-3"><div class="card shadow-sm p-3"><small class="text-muted">حاضر در صف</small><strong class="fs-4 text-success">{{ queue_stats.waiting }}</strong></div></div>
+            <div class="col-md-3"><div class="card shadow-sm p-3"><small class="text-muted">میانگین انتظار</small><strong class="fs-4 text-warning">{{ queue_stats.average_wait }} دقیقه</strong></div></div>
+            <div class="col-md-3"><div class="card shadow-sm p-3"><small class="text-muted">میانگین مدت معاینه</small><strong class="fs-4 text-info">{{ queue_stats.average_duration }} دقیقه</strong></div></div>
+            <div class="col-md-3"><div class="card shadow-sm p-3"><small class="text-muted">تکمیل‌شده امروز</small><strong class="fs-4 text-primary">{{ queue_stats.completed }}</strong></div></div>
+        </div></div>
+        <div class="col-12"><div class="card shadow-sm"><div class="card-header fw-bold">گزارش عملکرد امروز</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>نقش</th><th>کاربر</th><th>پذیرش</th><th>تکمیل معاینه</th><th>میانگین انتظار</th><th>میانگین معاینه</th></tr></thead><tbody>{% for row in performance_rows %}<tr><td>{{ row.role }}</td><td>{{ row.name }}</td><td>{{ row.visits }}</td><td>{{ row.completed }}</td><td>{{ row.average_wait }} دقیقه</td><td>{{ row.average_duration }} دقیقه</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">هنوز داده‌ای ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div></div>
         <div class="col-lg-4">
     <div class="card h-100 shadow-sm status-indicator-green">
         <div class="card-header bg-success bg-opacity-10 text-success border-0 d-flex justify-content-between align-items-center">
@@ -463,3 +501,25 @@ document.addEventListener("DOMContentLoaded", function() {
 
 
 {% endblock %}
+<script>
+(function () {
+  function csrfToken() { const m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+  document.querySelectorAll('.check-in-btn').forEach(function (button) {
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      fetch('{% url "appointments:api_update_appointment_status" %}', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
+        body: JSON.stringify({id: button.dataset.id, status: 'waiting'})
+      }).then(function (response) { if (!response.ok) throw new Error('ثبت ورود ناموفق بود'); return response.json(); })
+        .then(function () { window.location.reload(); })
+        .catch(function (error) { button.disabled = false; alert(error.message); });
+    });
+  });
+})();
+</script>
+<script>
+document.querySelectorAll('.start-exam-btn').forEach(function (button) { button.addEventListener('click', function () { button.disabled = true; fetch('{% url "appointments:api_start_examination" %}', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':(document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)||[])[1]||''}, body:JSON.stringify({id:button.dataset.id})}).then(function(r){if(!r.ok) throw new Error('شروع معاینه ناموفق بود'); return r.json();}).then(function(){location.reload();}).catch(function(e){button.disabled=false; alert(e.message);}); }); });
+</script>
+<script>
+document.querySelectorAll('.finish-exam-btn').forEach(function (button) { button.addEventListener('click', function () { if (!confirm('معاینه پایان یابد؟')) return; button.disabled = true; fetch('{% url "appointments:api_update_appointment_status" %}', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':(document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)||[])[1]||''}, body:JSON.stringify({id:button.dataset.id,status:'completed'})}).then(function(r){if(!r.ok) throw new Error('ثبت پایان معاینه ناموفق بود'); return r.json();}).then(function(){location.reload();}).catch(function(e){button.disabled=false; alert(e.message);}); }); });
+</script>

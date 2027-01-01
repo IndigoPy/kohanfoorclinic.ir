@@ -53,6 +53,17 @@ class Appointment(models.Model):
     status_note = models.TextField(
         verbose_name='توضیحات وضعیت', blank=True, default=''
     )
+    checked_in_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان ورود بیمار')
+    completed_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان پایان مراجعه')
+    examination_started_at = models.DateTimeField(null=True, blank=True, verbose_name='زمان شروع معاینه')
+    examination_started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='started_examinations', verbose_name='معاینه‌گر',
+    )
+    checked_in_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='checked_in_appointments', verbose_name='پذیرش‌کننده',
+    )
     
     # اطلاعات متغیر (داینامیک) - JSONField
     # مواردی مثل: علت مراجعه، خدمات تحویلی، آیا پیامک آدرس رفت و ... در اینجا ذخیره می‌شوند

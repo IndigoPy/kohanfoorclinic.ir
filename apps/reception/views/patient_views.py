@@ -77,6 +77,42 @@ def reception_dashboard(request):
         appointment_type=AppointmentType.CHECKUP,
     ).select_related('patient').order_by('start_time', '-created_at')[:10]
 
+    queue_appointments = list(Appointment.objects.filter(
+        date=today_jalali, status=AppointmentStatus.WAITING,
+    ).exclude(appointment_type=AppointmentType.CLINIC_CALL).order_by('checked_in_at', 'start_time'))
+    now = timezone.now()
+    for queue_number, appointment in enumerate(queue_appointments, 1):
+        appointment.queue_number = queue_number
+        appointment.wait_minutes = max(0, int((now - appointment.checked_in_at).total_seconds() // 60)) if appointment.checked_in_at else 0
+    completed_today = list(Appointment.objects.filter(date=today_jalali, status=AppointmentStatus.COMPLETED).exclude(completed_at=None))
+    wait_values = [max(0, (a.examination_started_at - a.checked_in_at).total_seconds() / 60) for a in completed_today if a.examination_started_at and a.checked_in_at]
+    duration_values = [(a.completed_at - a.examination_started_at).total_seconds() / 60 for a in completed_today if a.completed_at and a.examination_started_at]
+    performance = {}
+    for appointment in Appointment.objects.filter(date=today_jalali).select_related('checked_in_by', 'examination_started_by'):
+        if appointment.checked_in_by:
+            key = ('reception', appointment.checked_in_by_id)
+            row = performance.setdefault(key, {'role': 'پذیرش', 'name': appointment.checked_in_by.get_full_name() or appointment.checked_in_by.username, 'visits': 0, 'completed': 0, 'wait': [], 'duration': []})
+            row['visits'] += 1
+        if appointment.examination_started_by:
+            key = ('examiner', appointment.examination_started_by_id)
+            row = performance.setdefault(key, {'role': 'معاینه‌گر', 'name': appointment.examination_started_by.get_full_name() or appointment.examination_started_by.username, 'visits': 0, 'completed': 0, 'wait': [], 'duration': []})
+            if appointment.status == AppointmentStatus.COMPLETED:
+                row['completed'] += 1
+            if appointment.checked_in_at and appointment.examination_started_at:
+                row['wait'].append((appointment.examination_started_at - appointment.checked_in_at).total_seconds() / 60)
+            if appointment.completed_at:
+                row['duration'].append((appointment.completed_at - appointment.examination_started_at).total_seconds() / 60)
+    performance_rows = []
+    for row in performance.values():
+        row['average_wait'] = round(sum(row.pop('wait')) / len(row['wait'])) if row['wait'] else 0
+        row['average_duration'] = round(sum(row.pop('duration')) / len(row['duration'])) if row['duration'] else 0
+        performance_rows.append(row)
+
+    today_checkin_queue = Appointment.objects.filter(
+        date=today_jalali,
+        status__in=[AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED],
+    ).exclude(appointment_type=AppointmentType.CLINIC_CALL).select_related('patient').order_by('start_time')[:20]
+
         # هـ) بیمارانی که حداقل یک قلمشان آماده تحویل است
     ready_patients_qs = (
         Patient.objects
@@ -149,6 +185,15 @@ def reception_dashboard(request):
         'waiting_exam_appointments': waiting_exam_appointments,
         'in_delivery_appointments': in_delivery_appointments,
         'waiting_qc_appointments': waiting_qc_appointments,
+        'today_checkin_queue': today_checkin_queue,
+        'waiting_queue': queue_appointments,
+        'queue_stats': {
+            'waiting': len(queue_appointments),
+            'completed': len(completed_today),
+            'average_wait': round(sum(wait_values) / len(wait_values)) if wait_values else 0,
+            'average_duration': round(sum(duration_values) / len(duration_values)) if duration_values else 0,
+        },
+        'performance_rows': performance_rows,
         'patients': page_obj,
         'search_query': search_query,
         'ready_patients': ready_patients,

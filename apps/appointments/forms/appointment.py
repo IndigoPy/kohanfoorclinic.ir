@@ -229,6 +229,39 @@ class AppointmentForm(forms.ModelForm):
     
     def clean(self):
         cleaned = super().clean()
+        if self.instance and self.instance.pk:
+            old_status = self.instance.status
+            new_status = cleaned.get('status') or old_status
+            allowed = {
+                'scheduled': {'confirmed', 'waiting', 'canceled', 'no_show', 'rescheduled'},
+                'confirmed': {'waiting', 'canceled', 'no_show', 'rescheduled'},
+                'waiting': {'completed', 'canceled'},
+                'completed': set(), 'canceled': set(), 'no_show': set(), 'rescheduled': set(),
+            }
+            if new_status != old_status and new_status not in allowed.get(old_status, set()):
+                self.add_error('status', 'تغییر وضعیت از حالت فعلی مجاز نیست.')
+            if new_status in {'canceled', 'no_show', 'rescheduled'} and not (cleaned.get('status_note') or '').strip():
+                self.add_error('status_note', 'برای این وضعیت ثبت دلیل الزامی است.')
+        patient = cleaned.get('patient')
+        appointment_date = cleaned.get('date')
+        appointment_type = cleaned.get('appointment_type')
+        if patient and appointment_date and appointment_type:
+            duplicate = Appointment.objects.filter(
+                patient=patient, date=appointment_date, appointment_type=appointment_type,
+            ).exclude(status__in=('canceled', 'no_show', 'rescheduled'))
+            if self.instance and self.instance.pk:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                self.add_error('date', 'برای این بیمار در این روز نوبت فعال مشابه ثبت شده است.')
+        phone = (cleaned.get('phone_number_1') or '').strip()
+        if not patient and phone and appointment_date:
+            duplicate_phone = Appointment.objects.filter(
+                phone_number_1=phone, date=appointment_date,
+            ).exclude(status__in=('canceled', 'no_show', 'rescheduled'))
+            if self.instance and self.instance.pk:
+                duplicate_phone = duplicate_phone.exclude(pk=self.instance.pk)
+            if duplicate_phone.exists():
+                self.add_error('phone_number_1', 'برای این شماره تلفن در این روز نوبت فعال ثبت شده است.')
         date, start = cleaned.get('date'), cleaned.get('start_time')
         if not date or not start:
             return cleaned
